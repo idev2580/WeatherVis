@@ -9,15 +9,37 @@ namespace WeatherVisGodot.Core;
 /// playback timeline, and the display time unit. Panels only subscribe to
 /// <see cref="LoadChanged"/> / <see cref="DatasetsChanged"/> and render.
 /// Pure C# (no Godot dependency) so the regression harness drives it directly;
-/// per-frame slice lookup for VisualizationHost lands in Plan 5.
+/// per-frame slice lookup for VisualizationPanel lands in Plan 6.
 /// </summary>
 public sealed class AppState
 {
     public DatasetRegistry Registry { get; } = new();
     public DataCache Cache { get; } = new();
     public PlaybackState Playback { get; } = new();
+    public DerivedStore Derived { get; } = new();
 
     public LoadOutcome? LastOutcome { get; private set; }
+
+    /// <summary>
+    /// One channel rule per split cell, in cell order (row-major).
+    /// Count always equals <see cref="CellCount"/>; each cell shows exactly
+    /// one channel. All cells share one projection and one frame number.
+    /// </summary>
+    public IReadOnlyList<ChannelSelection> CellSelections => _cells;
+
+    private readonly List<ChannelSelection> _cells = new();
+
+    /// <summary>Split grid rows (Plan 6 ScreenSplitController drives this).</summary>
+    public int SplitRows { get; private set; } = 1;
+
+    /// <summary>Split grid columns (Plan 6 ScreenSplitController drives this).</summary>
+    public int SplitCols { get; private set; } = 1;
+
+    /// <summary>Number of visualization cells = rows × cols.</summary>
+    public int CellCount => SplitRows * SplitCols;
+
+    /// <summary>Selected cell index (0-based, drives the border highlight).</summary>
+    public int SelectedCell { get; private set; }
 
     /// <summary>Display units for valid times (e.g. "hours since 1959-01-01").</summary>
     public string TimeUnit { get; private set; } = string.Empty;
@@ -28,8 +50,88 @@ public sealed class AppState
     /// <summary>Raised when the dataset list changes (import/remove).</summary>
     public event EventHandler? DatasetsChanged;
 
+    /// <summary>Raised when a cell's channel rule changes.</summary>
+    public event EventHandler? CellSelectionsChanged;
+
+    /// <summary>Raised when the split grid changes.</summary>
+    public event EventHandler? SplitChanged;
+
+    /// <summary>Raised when <see cref="SelectedCell"/> changes.</summary>
+    public event EventHandler? SelectedCellChanged;
+
     public void NotifyDatasetsChanged() =>
         DatasetsChanged?.Invoke(this, EventArgs.Empty);
+
+    /// <summary>Validates and stores one cell's channel rule. Returns false when rejected.</summary>
+    public bool TrySetCellSelection(int cell, ChannelSelection sel)
+    {
+        if (cell < 0 || cell >= _cells.Count) return false;
+        if (!ChannelOptions.Validate(this, sel).Ok) return false;
+        if (_cells[cell] == sel) return true;
+        _cells[cell] = sel;
+        CellSelectionsChanged?.Invoke(this, EventArgs.Empty);
+        return true;
+    }
+
+    /// <summary>
+    /// Sets the split grid; the rule list is resized to rows × cols
+    /// (kept entries survive, new entries get the default rule).
+    /// </summary>
+    public void SetSplit(int rows, int cols)
+    {
+        if (rows < 1 || cols < 1)
+            throw new ArgumentOutOfRangeException(nameof(rows), "Split must be at least 1x1.");
+        if (SplitRows == rows && SplitCols == cols) return;
+        SplitRows = rows;
+        SplitCols = cols;
+        SyncCellsToSplit();
+        if (SelectedCell >= CellCount)
+        {
+            SelectedCell = CellCount - 1;
+            SelectedCellChanged?.Invoke(this, EventArgs.Empty);
+        }
+        SplitChanged?.Invoke(this, EventArgs.Empty);
+    }
+
+    /// <summary>Resizes the rule list to the split size, preserving valid kept entries.</summary>
+    private void SyncCellsToSplit()
+    {
+        bool changed = false;
+        while (_cells.Count > CellCount)
+        {
+            _cells.RemoveAt(_cells.Count - 1);
+            changed = true;
+        }
+        while (_cells.Count < CellCount)
+        {
+            var dflt = ChannelOptions.DefaultSelection(this);
+            if (dflt is null) break; // no datasets loaded yet; Load fills in
+            _cells.Add(dflt);
+            changed = true;
+        }
+        for (int i = 0; i < _cells.Count; i++)
+            if (!ChannelOptions.Validate(this, _cells[i]).Ok)
+            {
+                var dflt = ChannelOptions.DefaultSelection(this);
+                if (dflt is not null && _cells[i] != dflt)
+                {
+                    _cells[i] = dflt;
+                    changed = true;
+                }
+            }
+        if (changed)
+            CellSelectionsChanged?.Invoke(this, EventArgs.Empty);
+    }
+
+    /// <summary>Selects a cell (drives the Plan 6 border highlight).</summary>
+    public void SelectCell(int cell)
+    {
+        if (cell < 0 || cell >= CellCount)
+            throw new ArgumentOutOfRangeException(nameof(cell));
+        if (SelectedCell == cell) return;
+        SelectedCell = cell;
+        SelectedCellChanged?.Invoke(this, EventArgs.Empty);
+    }
 
     /// <summary>
     /// Plans, bulk-loads every channel of every dataset in range (SPEC: all at
@@ -46,6 +148,13 @@ public sealed class AppState
             foreach (var variable in plan.Dataset.Variables)
                 Cache.LoadDataset(plan.Dataset, plan, variable.Name, reader);
         ApplyLoad(outcome);
+        Derived.Precompute(this);
+        SyncCellsToSplit();
+        if (SelectedCell >= CellCount)
+        {
+            SelectedCell = CellCount - 1;
+            SelectedCellChanged?.Invoke(this, EventArgs.Empty);
+        }
         return outcome;
     }
 

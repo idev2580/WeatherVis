@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Linq;
 using WeatherVisGodot.Core;
 
@@ -197,6 +198,184 @@ appGt.Load(() => new ZarrBridgeMock(), new LoadRequest(0, 30, 0));
 Check(dsEvents == 1 && loadEvents == 1, "dataset/load events fire once");
 Check(!appGt.Playback.HasLeadChoice, "GT-only load offers no leads");
 Check(appGt.Playback.FrameCount == 6, "GT-only load still builds 6 frames");
+
+// ---- 12. Plan 5: derived math primitives ----
+Check(DerivedMetrics.MeanOf(new float[] { 9, 10, 11 }) == 10f, "mean 9/10/11");
+Check(Math.Abs(DerivedMetrics.VarianceOf(new float[] { 9, 10, 11 }) - 2f / 3f) < 1e-6,
+    "population variance 2/3");
+Check(DerivedMetrics.SquaredError(10f, 7f) == 9f, "sqerr 3^2");
+Check(float.IsNaN(DerivedMetrics.SquaredError(float.NaN, 7f)), "sqerr NaN propagates");
+float crpsNarrow = DerivedMetrics.CRPSValue(new float[] { 9, 10, 11 }, 10f);
+float crpsWide = DerivedMetrics.CRPSValue(new float[] { 8, 10, 12 }, 10f);
+Check(crpsWide > crpsNarrow, $"CRPS monotone in spread ({crpsNarrow} < {crpsWide})");
+Check(float.IsNaN(DerivedMetrics.CRPSValue(new float[] { 9, float.NaN, 11 }, 10f)),
+    "CRPS NaN propagates");
+
+// ---- 13. Plan 5: per-cell options + validation + cell list ----
+var app5 = new AppState();
+using (var r = new ZarrBridgeMock())
+    app5.Registry.Import(r, root + "/mini_gt.zarr", new ImportOptions(TimeConvention.ValidTime));
+using (var r = new ZarrBridgeMock())
+    app5.Registry.Import(r, root + "/mini_forecast.zarr", new ImportOptions(TimeConvention.ValidTime));
+using (var r = new ZarrBridgeMock())
+    app5.Registry.Import(r, root + "/mini_ensemble.zarr",
+        new ImportOptions(TimeConvention.ValidTime, "number"));
+int cellEvents = 0, selectEvents = 0, splitEvents = 0;
+app5.CellSelectionsChanged += (_, _) => cellEvents++;
+app5.SelectedCellChanged += (_, _) => selectEvents++;
+app5.SplitChanged += (_, _) => splitEvents++;
+app5.Load(() => new ZarrBridgeMock(), new LoadRequest(0, 30, 720));
+
+var dsItems = ChannelOptions.BuildDatasetItems(app5);
+Check(dsItems.Count == 3 && dsItems[0].Id == "GT", "dataset items GT + 2 forecasts");
+var fcDet = app5.Registry.Datasets.First(d => d.Kind == DatasetKind.DeterministicForecast);
+var fcEns = app5.Registry.Datasets.First(d => d.Kind == DatasetKind.EnsembleForecast);
+var detDerived = ChannelOptions.BuildDerivedItems(app5, fcDet.Id);
+Check(detDerived.Select(d => d.Label).SequenceEqual(new[] { "raw", "squared_error" }),
+    "deterministic offers raw + squared_error");
+var ensDerived = ChannelOptions.BuildDerivedItems(app5, fcEns.Id);
+Check(ensDerived.Any(d => d.Kind == DerivedKind.Mean && d.MemberIndex == -1), "ensemble offers mean");
+Check(ensDerived.Any(d => d.Kind == DerivedKind.Variance), "ensemble offers variance");
+Check(ensDerived.Any(d => d.Kind == DerivedKind.CRPS), "ensemble offers crps");
+Check(ensDerived.Count(d => d.Kind == DerivedKind.Raw) == 3, "ensemble raw per member");
+var gtDerived = ChannelOptions.BuildDerivedItems(app5, "GT");
+Check(gtDerived.Count == 1 && gtDerived[0].Kind == DerivedKind.Raw, "GT offers raw only");
+var gtLevels = ChannelOptions.BuildLevelItems(app5, "GT");
+Check(gtLevels.Select(l => l.Label).SequenceEqual(new[] { "850", "1000" }), "GT levels union 850/1000");
+
+var okRaw = new ChannelSelection(fcDet.Id, 0, "temperature", DerivedKind.Raw, -1);
+Check(ChannelOptions.Validate(app5, okRaw).Ok, "det raw valid");
+Check(!ChannelOptions.Validate(app5,
+    new ChannelSelection(fcDet.Id, -1, "temperature", DerivedKind.Raw, -1)).Ok,
+    "leveled var rejects NoLevel");
+Check(ChannelOptions.Validate(app5,
+    new ChannelSelection("GT", -1, "2m_temperature", DerivedKind.Raw, -1)).Ok,
+    "GT 2m_temperature raw valid");
+Check(!ChannelOptions.Validate(app5,
+    new ChannelSelection("GT", 0, "temperature", DerivedKind.Mean, -1)).Ok,
+    "GT rejects mean");
+Check(!ChannelOptions.Validate(app5,
+    new ChannelSelection(fcEns.Id, 1, "temperature", DerivedKind.Raw, -1)).Ok,
+    "ensemble raw requires member");
+Check(ChannelOptions.Validate(app5,
+    new ChannelSelection(fcEns.Id, 1, "temperature", DerivedKind.Mean, -1)).Ok,
+    "ensemble mean valid");
+Check(!ChannelOptions.Validate(app5,
+    new ChannelSelection(fcEns.Id, 1, "temperature", DerivedKind.Mean, 0)).Ok,
+    "aggregate rejects member");
+
+// One rule per cell; the list length always equals the split.
+Check(app5.CellSelections.Count == 1 && app5.SelectedCell == 0 && cellEvents >= 1,
+    "one default cell rule on load");
+var ensMean = new ChannelSelection(fcEns.Id, 1, "temperature", DerivedKind.Mean, -1);
+var detRaw = new ChannelSelection(fcDet.Id, 0, "temperature", DerivedKind.Raw, -1);
+app5.SetSplit(2, 2);
+Check(app5.CellCount == 4 && app5.CellSelections.Count == 4 && splitEvents == 1,
+    "2x2 split yields 4 cell rules");
+Check(app5.TrySetCellSelection(0, ensMean), "cell 0 takes ensemble mean");
+Check(app5.TrySetCellSelection(1, detRaw), "cell 1 takes det raw");
+Check(app5.CellSelections[0] == ensMean && app5.CellSelections[1] == detRaw,
+    "cells keep independent rules");
+var keep = app5.CellSelections[1];
+Check(!app5.TrySetCellSelection(1,
+    new ChannelSelection(fcEns.Id, 1, "temperature", DerivedKind.Raw, -1)),
+    "invalid per-cell rule rejected");
+Check(app5.CellSelections[1] == keep && app5.CellSelections[0] == ensMean,
+    "rejected edit keeps both cells");
+Check(!app5.TrySetCellSelection(7, detRaw), "out-of-range cell rejected");
+app5.SelectCell(2);
+Check(app5.SelectedCell == 2 && selectEvents >= 1, "cell selection switches");
+bool threw = false;
+try { app5.SelectCell(7); } catch (ArgumentOutOfRangeException) { threw = true; }
+Check(threw, "selecting missing cell throws");
+app5.SetSplit(1, 1);
+Check(app5.CellSelections.Count == 1 && app5.CellSelections[0] == ensMean
+    && app5.SelectedCell == 0, "shrinking split truncates and reclamps");
+bool threwSplit = false;
+try { app5.SetSplit(0, 2); } catch (ArgumentOutOfRangeException) { threwSplit = true; }
+Check(threwSplit, "zero-row split rejected");
+
+// ---- 14. Plan 5: precompute + resolve vs direct cache reads ----
+Check(app5.Derived.Count > 0, $"derived store filled ({app5.Derived.Count})");
+var selMean = new ChannelSelection(fcEns.Id, 1, "temperature", DerivedKind.Mean, -1);
+Check(app5.Derived.TryResolveGrid(app5, selMean, 12.0, 6, out var meanGrid, out int mh, out int mw)
+    && mh == 9 && mw == 16, "resolve ensemble mean grid 9x16");
+bool meanOk = true;
+for (int la = 0; la < 9 && meanOk; la += 4)
+    for (int lo = 0; lo < 16 && meanOk; lo += 5)
+    {
+        double s = 0;
+        for (int m = 0; m < 3; m++)
+            s += app5.Cache.GetValue(fcEns.Id, "temperature", new Dictionary<StandardDim, int>
+            {
+                [StandardDim.Time] = 2, [StandardDim.Ensemble] = m,
+                [StandardDim.PredictionTimedelta] = 1, [StandardDim.Level] = 1,
+                [StandardDim.Latitude] = la, [StandardDim.Longitude] = lo,
+            });
+        if (Math.Abs(meanGrid[la * 16 + lo] - s / 3) > 1e-4) meanOk = false;
+    }
+Check(meanOk, "precomputed mean matches cache members");
+var selSq = new ChannelSelection(fcDet.Id, 0, "temperature", DerivedKind.SquaredError, -1);
+Check(app5.Derived.TryResolveGrid(app5, selSq, 12.0, 0, out var sqGrid, out _, out _),
+    "resolve deterministic squared_error");
+float fDet = app5.Cache.GetValue(fcDet.Id, "temperature", new Dictionary<StandardDim, int>
+{
+    [StandardDim.Time] = 2, [StandardDim.PredictionTimedelta] = 0, [StandardDim.Level] = 0,
+    [StandardDim.Latitude] = 3, [StandardDim.Longitude] = 7,
+});
+var gtDs = app5.Registry.GroundTruths.First();
+float fGt = app5.Cache.GetValue(gtDs.Id, "temperature", new Dictionary<StandardDim, int>
+{
+    [StandardDim.Time] = 2, [StandardDim.Level] = 0,
+    [StandardDim.Latitude] = 3, [StandardDim.Longitude] = 7,
+});
+Check(Math.Abs(sqGrid[3 * 16 + 7] - (fDet - fGt) * (fDet - fGt)) < 1e-4,
+    "squared_error matches (fc-gt)^2");
+Check(!app5.Derived.TryResolveGrid(app5, selMean, 1000.0, 6, out _, out _, out _),
+    "uncovered valid time does not resolve");
+
+// ---- 15. Plan 5: GT single-item resolve ----
+var selGtRaw = new ChannelSelection("GT", -1, "2m_temperature", DerivedKind.Raw, -1);
+Check(app5.Derived.TryResolveGrid(app5, selGtRaw, 18.0, 0, out var gtGrid, out _, out _),
+    "resolve GT raw");
+float fGtDirect = app5.Cache.GetValue(gtDs.Id, "2m_temperature",
+    new Dictionary<StandardDim, int>
+        { [StandardDim.Time] = 3, [StandardDim.Latitude] = 1, [StandardDim.Longitude] = 2 });
+Check(Math.Abs(gtGrid[1 * 16 + 2] - fGtDirect) < 1e-6, "GT grid matches direct read");
+var selGtT = new ChannelSelection("GT", 0, "temperature", DerivedKind.Raw, -1);
+Check(app5.Derived.TryResolveGrid(app5, selGtT, 18.0, 0, out var gtT, out _, out _),
+    "resolve GT leveled variable");
+
+// ---- 16. Plan 5: InitTime convention resolve ----
+var appInit = new AppState();
+using (var r = new ZarrBridgeMock())
+    appInit.Registry.Import(r, root + "/mini_gt.zarr", new ImportOptions(TimeConvention.ValidTime));
+using (var r = new ZarrBridgeMock())
+    appInit.Registry.Import(r, root + "/mini_forecast.zarr", new ImportOptions(TimeConvention.InitTime));
+appInit.Load(() => new ZarrBridgeMock(), new LoadRequest(0, 30, 720));
+var fcInit = appInit.Registry.Datasets.First(d => d.IsForecast);
+var selInit = new ChannelSelection(fcInit.Id, 0, "temperature", DerivedKind.Raw, -1);
+Check(appInit.Derived.TryResolveGrid(appInit, selInit, 18.0, 6, out var initGrid, out _, out _),
+    "resolve init-time raw via init=valid-lead");
+float fInitDirect = appInit.Cache.GetValue(fcInit.Id, "temperature",
+    new Dictionary<StandardDim, int>
+    {
+        [StandardDim.Time] = 2, [StandardDim.PredictionTimedelta] = 1, [StandardDim.Level] = 0,
+        [StandardDim.Latitude] = 4, [StandardDim.Longitude] = 9,
+    });
+Check(Math.Abs(initGrid[4 * 16 + 9] - fInitDirect) < 1e-6, "init-time grid matches direct read");
+
+// ---- 17. Plan 5: file cache roundtrip ----
+string tmpCache = Path.Combine(Path.GetTempPath(), "wvd_" + Guid.NewGuid().ToString("N"));
+app5.Derived.CacheDir = tmpCache;
+int saved = app5.Derived.SaveCache();
+Check(saved == app5.Derived.Count && saved > 0, $"cache files saved ({saved})");
+var reloaded = new DerivedStore { CacheDir = tmpCache };
+int loaded = reloaded.LoadCache(app5);
+Check(loaded == saved, $"cache reload count matches ({loaded})");
+Check(reloaded.TryResolveGrid(app5, selMean, 12.0, 6, out var meanGrid2, out _, out _)
+    && meanGrid.SequenceEqual(meanGrid2), "reloaded grid identical");
+Directory.Delete(tmpCache, recursive: true);
 
 Console.WriteLine(failures == 0 ? "ALL PASS" : $"{failures} FAILURES");
 return failures;

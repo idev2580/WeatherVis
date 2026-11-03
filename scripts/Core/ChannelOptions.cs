@@ -1,0 +1,204 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+
+namespace WeatherVisGodot.Core;
+
+/// <summary>One level dropdown entry. Value is null for NoLevel.</summary>
+public sealed record LevelItem(int Index, string Label, double? Value);
+
+/// <summary>One derived-value dropdown entry.</summary>
+public sealed record DerivedItem(DerivedKind Kind, int MemberIndex, string Label);
+
+/// <summary>
+/// Pure-C# option builders + validation for the per-cell dropdowns
+/// (dataset / level / variable / derived). Stateless w.r.t. cells:
+/// every method takes an explicit dataset id, so each visualization cell
+/// builds its own lists. The Godot panel renders these; the regression
+/// harness tests them directly.
+/// </summary>
+public static class ChannelOptions
+{
+    public static IReadOnlyList<WeatherDataset> ForecastDatasets(AppState state) =>
+        state.Registry.Datasets.Where(d => d.IsForecast).ToList();
+
+    public static bool HasGroundTruth(AppState state) =>
+        state.Registry.GroundTruths.Any();
+
+    /// <summary>Dataset dropdown: single "GT" entry plus one per forecast.</summary>
+    public static IReadOnlyList<(string Id, string Label)> BuildDatasetItems(AppState state)
+    {
+        var items = new List<(string, string)>();
+        if (HasGroundTruth(state))
+            items.Add((ChannelSelection.GroundTruthId, "GT"));
+        foreach (var ds in ForecastDatasets(state))
+            items.Add((ds.Id, ds.Name));
+        return items;
+    }
+
+    private static bool VarHasLevel(VariableInfo v) =>
+        v.DimNames.Any(d => DimNames.Normalize(d) == StandardDim.Level);
+
+    /// <summary>Level dropdown for a dataset id ("GT" = union over GT datasets).</summary>
+    public static IReadOnlyList<LevelItem> BuildLevelItems(AppState state, string datasetId)
+    {
+        if (datasetId == ChannelSelection.GroundTruthId)
+        {
+            var union = new SortedSet<double>();
+            foreach (var gt in state.Registry.GroundTruths)
+                if (gt.Variables.Any(VarHasLevel))
+                    foreach (double l in gt.Levels)
+                        union.Add(l);
+            if (union.Count == 0)
+                return new[] { new LevelItem(ChannelSelection.NoLevel, "NoLevel", null) };
+            return union.Select((l, i) =>
+                new LevelItem(i, l.ToString("g"), l)).ToList();
+        }
+
+        var ds = state.Registry.Datasets.FirstOrDefault(d => d.Id == datasetId);
+        if (ds is null || !ds.Variables.Any(VarHasLevel))
+            return new[] { new LevelItem(ChannelSelection.NoLevel, "NoLevel", null) };
+        return ds.Levels.Select((l, i) =>
+            new LevelItem(i, l.ToString("g"), l)).ToList();
+    }
+
+    /// <summary>Variable dropdown for a dataset id ("GT" = union over GT datasets).</summary>
+    public static IReadOnlyList<string> BuildVarItems(AppState state, string datasetId)
+    {
+        if (datasetId == ChannelSelection.GroundTruthId)
+        {
+            var seen = new List<string>();
+            foreach (var gt in state.Registry.GroundTruths)
+                foreach (var v in gt.Variables)
+                    if (!seen.Contains(v.Name))
+                        seen.Add(v.Name);
+            return seen;
+        }
+
+        var ds = state.Registry.Datasets.FirstOrDefault(d => d.Id == datasetId);
+        return ds is null
+            ? Array.Empty<string>()
+            : ds.Variables.Select(v => v.Name).ToList();
+    }
+
+    /// <summary>Derived-value dropdown for a dataset id.</summary>
+    public static IReadOnlyList<DerivedItem> BuildDerivedItems(AppState state, string datasetId)
+    {
+        if (datasetId == ChannelSelection.GroundTruthId)
+            return new[] { new DerivedItem(DerivedKind.Raw, ChannelSelection.NoMember, "raw") };
+
+        var ds = state.Registry.Datasets.FirstOrDefault(d => d.Id == datasetId);
+        if (ds is null || !ds.IsForecast)
+            return Array.Empty<DerivedItem>();
+
+        var items = new List<DerivedItem>();
+        if (ds.Kind == DatasetKind.EnsembleForecast)
+        {
+            for (int m = 0; m < ds.MemberIds.Length; m++)
+            {
+                items.Add(new DerivedItem(DerivedKind.Raw, m, $"raw (member {ds.MemberIds[m]})"));
+                items.Add(new DerivedItem(DerivedKind.SquaredError, m,
+                    $"squared_error (member {ds.MemberIds[m]})"));
+            }
+            items.Add(new DerivedItem(DerivedKind.Mean, ChannelSelection.NoMember, "mean"));
+            items.Add(new DerivedItem(DerivedKind.Variance, ChannelSelection.NoMember, "variance"));
+            items.Add(new DerivedItem(DerivedKind.CRPS, ChannelSelection.NoMember, "crps"));
+        }
+        else
+        {
+            items.Add(new DerivedItem(DerivedKind.Raw, ChannelSelection.NoMember, "raw"));
+            items.Add(new DerivedItem(DerivedKind.SquaredError, ChannelSelection.NoMember,
+                "squared_error"));
+        }
+        return items;
+    }
+
+    /// <summary>First usable selection (first dataset entry, first variable/level/derived).</summary>
+    public static ChannelSelection? DefaultSelection(AppState state)
+    {
+        var items = BuildDatasetItems(state);
+        if (items.Count == 0) return null;
+        string id = items[0].Id;
+        string? var = BuildVarItems(state, id).FirstOrDefault();
+        if (var is null) return null;
+        var levels = BuildLevelItems(state, id);
+        var derived = BuildDerivedItems(state, id);
+        if (derived.Count == 0) return null;
+        var d0 = derived[0];
+        return new ChannelSelection(id, levels[0].Index, var, d0.Kind, d0.MemberIndex);
+    }
+
+    /// <summary>SPEC selection rules (incl. "member required" for ensemble raw/sqerr).</summary>
+    public static (bool Ok, string Error) Validate(AppState state, ChannelSelection sel)
+    {
+        if (sel.IsGroundTruth)
+        {
+            var gts = state.Registry.GroundTruths.ToList();
+            if (gts.Count == 0) return (false, "No ground-truth dataset imported.");
+            if (!BuildVarItems(state, sel.DatasetId).Contains(sel.VarName))
+                return (false, $"GT has no variable '{sel.VarName}'.");
+            if (sel.Derived != DerivedKind.Raw)
+                return (false, "GT offers raw only.");
+            if (sel.MemberIndex != ChannelSelection.NoMember)
+                return (false, "GT has no members.");
+            return ValidateGtLevel(gts, sel);
+        }
+
+        var ds = state.Registry.Datasets.FirstOrDefault(d => d.Id == sel.DatasetId);
+        if (ds is null) return (false, "Unknown dataset.");
+        if (ds.HasVariable(sel.VarName))
+        {
+            var v = ds.Variables.First(x => x.Name == sel.VarName);
+            bool leveled = VarHasLevel(v);
+            if (sel.LevelIndex == ChannelSelection.NoLevel)
+            {
+                if (leveled) return (false, $"'{sel.VarName}' requires a level.");
+            }
+            else if (!leveled || sel.LevelIndex < 0 || sel.LevelIndex >= ds.Levels.Length)
+                return (false, "Bad level index.");
+        }
+        else return (false, $"Dataset has no variable '{sel.VarName}'.");
+
+        if (ds.Kind == DatasetKind.EnsembleForecast)
+        {
+            bool needsMember = sel.Derived is DerivedKind.Raw or DerivedKind.SquaredError;
+            if (needsMember)
+            {
+                if (sel.MemberIndex < 0 || sel.MemberIndex >= ds.MemberIds.Length)
+                    return (false, "Ensemble member required.");
+            }
+            else if (sel.Derived is DerivedKind.Mean or DerivedKind.Variance or DerivedKind.CRPS)
+            {
+                if (sel.MemberIndex != ChannelSelection.NoMember)
+                    return (false, "Aggregates take no member.");
+            }
+            else return (false, "Bad derived kind.");
+        }
+        else
+        {
+            if (sel.Derived is not (DerivedKind.Raw or DerivedKind.SquaredError))
+                return (false, "Deterministic offers raw and squared_error only.");
+            if (sel.MemberIndex != ChannelSelection.NoMember)
+                return (false, "Deterministic has no members.");
+        }
+        return (true, string.Empty);
+    }
+
+    private static (bool Ok, string Error) ValidateGtLevel(
+        IReadOnlyList<WeatherDataset> gts, ChannelSelection sel)
+    {
+        var union = new SortedSet<double>();
+        foreach (var gt in gts)
+            if (gt.Variables.Any(v => v.Name == sel.VarName && VarHasLevel(v)))
+                foreach (double l in gt.Levels)
+                    union.Add(l);
+        var list = union.ToList();
+        if (list.Count == 0)
+            return sel.LevelIndex == ChannelSelection.NoLevel
+                ? (true, string.Empty)
+                : (false, $"'{sel.VarName}' has no level.");
+        if (sel.LevelIndex < 0 || sel.LevelIndex >= list.Count)
+            return (false, "Bad level index.");
+        return (true, string.Empty);
+    }
+}

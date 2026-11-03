@@ -5,6 +5,18 @@
 
 ## 확정 사항
 
+- A-3 (2026-11-03, 사용자 답변): ScreenSplitController의 분할 구성은
+  고정 프리셋(1/2/4)이 아니라 행×열 직접 지정으로 한다.
+  (Plan 5 재작성에 반영 예정.)
+- A-4 (2026-11-03, 사용자 답변): 5종 Projection의 셰이더는
+  투영별로 따로 만든다 (단일 셰이더 분기 채택 안 함).
+- A-5 (2026-11-03, 사용자 답변): 실행 순서 교체. DataSelector+파생값 작업을
+  Visualization 작업보다 먼저 수행한다 (Plan.md에서 구 Plan 5와 구 Plan 6의
+  자리를 교체). 이에 따라 Plan 5 임시 채널 규칙안은 폐기한다.
+  채널은 DataSelector가 정한다.
+- A-6 (2026-11-03, 사용자 답변): 선택된 Visualization 셀의 표시 방식은
+  테두리 강조로 한다.
+
 - A-1 (2026-11-03, 사용자 답변): time 좌표 표시는 units를 파싱해 날짜시각으로
   표시한다. 실측 units는 `hours since 1959-01-01`, calendar는
   `proleptic_gregorian`이다.

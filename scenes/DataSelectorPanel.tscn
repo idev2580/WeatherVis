@@ -1,0 +1,18 @@
+[gd_scene load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/UI/DataSelectorPanel.cs" id="1_sel"]
+
+[node name="DataSelectorPanel" type="VBoxContainer"]
+script = ExtResource("1_sel")
+
+[node name="HeaderLabel" type="Label" parent="."]
+layout_mode = 2
+text = "Data Selector"
+
+[node name="CellList" type="VBoxContainer" parent="."]
+layout_mode = 2
+
+[node name="StatusLabel" type="Label" parent="."]
+layout_mode = 2
+text = ""
+autowrap_mode = 2
