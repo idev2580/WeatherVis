@@ -1,0 +1,70 @@
+[gd_scene load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/UI/DatasetLoadPanel.cs" id="1_load"]
+
+[node name="DatasetLoadPanel" type="VBoxContainer" parent="."]
+script = ExtResource("1_load")
+
+[node name="HeaderLabel" type="Label" parent="."]
+layout_mode = 2
+text = "Load Range"
+
+[node name="CoverageLabel" type="Label" parent="."]
+layout_mode = 2
+text = "No datasets imported."
+
+[node name="StartLabel" type="Label" parent="."]
+layout_mode = 2
+text = "Start (valid time)"
+
+[node name="StartRow" type="HBoxContainer" parent="."]
+layout_mode = 2
+
+[node name="StartSlider" type="HSlider" parent="StartRow"]
+layout_mode = 2
+size_flags_horizontal = 3
+
+[node name="StartEdit" type="LineEdit" parent="StartRow"]
+custom_minimum_size = Vector2(90, 0)
+layout_mode = 2
+
+[node name="DurationLabel" type="Label" parent="."]
+layout_mode = 2
+text = "Duration"
+
+[node name="DurationRow" type="HBoxContainer" parent="."]
+layout_mode = 2
+
+[node name="DurationSlider" type="HSlider" parent="DurationRow"]
+layout_mode = 2
+size_flags_horizontal = 3
+
+[node name="DurationEdit" type="LineEdit" parent="DurationRow"]
+custom_minimum_size = Vector2(90, 0)
+layout_mode = 2
+
+[node name="LeadRow" type="HBoxContainer" parent="."]
+visible = false
+layout_mode = 2
+
+[node name="LeadLabel" type="Label" parent="LeadRow"]
+layout_mode = 2
+text = "Lead cap (h)"
+
+[node name="LeadSlider" type="HSlider" parent="LeadRow"]
+layout_mode = 2
+size_flags_horizontal = 3
+
+[node name="LeadEdit" type="LineEdit" parent="LeadRow"]
+custom_minimum_size = Vector2(90, 0)
+layout_mode = 2
+
+[node name="LoadButton" type="Button" parent="."]
+layout_mode = 2
+text = "Load"
+disabled = true
+
+[node name="StatusLabel" type="Label" parent="."]
+layout_mode = 2
+text = ""
+autowrap_mode = 2

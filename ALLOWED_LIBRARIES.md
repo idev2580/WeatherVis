@@ -1,0 +1,3 @@
+# Allowed Libraries
+
+- TensorStore(C++)

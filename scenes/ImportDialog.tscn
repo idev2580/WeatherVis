@@ -1,0 +1,55 @@
+[gd_scene load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://scripts/UI/ImportDialog.cs" id="1_import"]
+
+[node name="ImportDialog" type="AcceptDialog"]
+title = "Import Dataset"
+script = ExtResource("1_import")
+
+[node name="Main" type="VBoxContainer" parent="."]
+layout_mode = 2
+
+[node name="PathRow" type="HBoxContainer" parent="Main"]
+layout_mode = 2
+
+[node name="PathEdit" type="LineEdit" parent="Main/PathRow"]
+layout_mode = 2
+size_flags_horizontal = 3
+placeholder_text = "Path to zarr store..."
+
+[node name="BrowseButton" type="Button" parent="Main/PathRow"]
+layout_mode = 2
+text = "Browse..."
+
+[node name="ConventionRow" type="HBoxContainer" parent="Main"]
+layout_mode = 2
+
+[node name="ConventionLabel" type="Label" parent="Main/ConventionRow"]
+layout_mode = 2
+text = "Time convention: "
+
+[node name="ConventionOption" type="OptionButton" parent="Main/ConventionRow"]
+layout_mode = 2
+size_flags_horizontal = 3
+
+[node name="EnsembleRow" type="HBoxContainer" parent="Main"]
+layout_mode = 2
+visible = false
+
+[node name="EnsembleLabel" type="Label" parent="Main/EnsembleRow"]
+layout_mode = 2
+text = "Ensemble dim: "
+
+[node name="EnsembleOption" type="OptionButton" parent="Main/EnsembleRow"]
+layout_mode = 2
+size_flags_horizontal = 3
+
+[node name="ErrorLabel" type="Label" parent="Main"]
+layout_mode = 2
+theme_override_colors/font_color = Color(1, 0.35, 0.35, 1)
+text = ""
+autowrap_mode = 2
+
+[node name="FileDialog" type="FileDialog" parent="."]
+file_mode = 2
+access = 2

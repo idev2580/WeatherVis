@@ -1,0 +1,24 @@
+# Godot 4 .NET (.NET 8) standard ignores
+.godot/
+.godot-sharp/
+bin/
+obj/
+*.translation
+export_presets.cfg.bak
+
+# Build outputs of the native GDExtension (built locally per platform)
+native/build/
+native/bin/
+*.os
+*.osproj.user
+
+# Runtime data cache (see scripts/Core/CacheStore.cs)
+data/cache/
+
+# OS / editor noise
+.DS_Store
+Thumbs.db
+*~
+.vscode/*
+!.vscode/extensions.json
+.idea/

@@ -1,0 +1,13 @@
+<Project Sdk="Godot.NET.Sdk/4.7.2">
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <EnableDynamicLoading>true</EnableDynamicLoading>
+    <RootNamespace>WeatherVisGodot</RootNamespace>
+    <AssemblyName>WeatherVisGodot</AssemblyName>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <LangVersion>latest</LangVersion>
+    <!-- Never compile SDK temp output or the standalone test harness. -->
+    <DefaultItemExcludes>$(DefaultItemExcludes);.godot/**/*;tests/**/*</DefaultItemExcludes>
+  </PropertyGroup>
+</Project>

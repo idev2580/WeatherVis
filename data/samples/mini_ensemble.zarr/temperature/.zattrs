@@ -1,0 +1,10 @@
+{
+    "_ARRAY_DIMENSIONS": [
+        "time",
+        "number",
+        "prediction_timedelta",
+        "level",
+        "latitude",
+        "longitude"
+    ]
+}

@@ -1,0 +1,46 @@
+# SCons build for the weather_vis_zarr GDExtension.
+#
+# Prerequisites (dev machine):
+#   1. godot-cpp for Godot 4.7, checked out at native/thirdparty/godot-cpp
+#      (or set GODOT_CPP_DIR), then built once for the target platform:
+#        cd native/thirdparty/godot-cpp && scons platform=<os> target=template_debug
+#   2. TensorStore headers + built libs, either installed system-wide or pointed
+#      to via TENSORSTORE_INCLUDE / TENSORSTORE_LIB.
+#      TensorStore itself is built with Bazel or CMake; see
+#      https://google.github.io/tensorstore/ for instructions.
+#      Minimum useful CMake preset: build the `tensorstore` target (zarr driver
+#      is included) and point TENSORSTORE_LIB at the output dir.
+#
+# Build examples:
+#   scons platform=macos   arch=arm64   target=template_debug
+#   scons platform=linux   arch=x86_64  target=template_release
+#   scons platform=windows arch=x86_64  target=template_release
+# Output: native/build/<platform>/<arch>/<target>/weather_vis_zarr.<ext>
+
+import os
+
+platform = ARGUMENTS.get("platform", "macos")
+arch = ARGUMENTS.get("arch", "arm64")
+target = ARGUMENTS.get("target", "template_debug")
+
+godot_cpp_dir = os.environ.get("GODOT_CPP_DIR", "thirdparty/godot-cpp")
+tensorstore_include = os.environ.get("TENSORSTORE_INCLUDE", "/usr/local/include")
+tensorstore_lib = os.environ.get("TENSORSTORE_LIB", "/usr/local/lib")
+
+env = SConscript(os.path.join(godot_cpp_dir, "SConstruct"))
+
+env.Append(CPPPATH=["src", tensorstore_include])
+env.Append(LIBPATH=[tensorstore_lib])
+env.Append(LIBS=["tensorstore"])
+
+# C++17 for filesystem + TensorStore API.
+env.Append(CXXFLAGS=["-std=c++17"])
+if platform == "windows":
+    env.Append(CXXFLAGS=["/std:c++17"])
+
+out_dir = os.path.join("build", platform, arch, target)
+lib = env.SharedLibrary(
+    os.path.join(out_dir, "weather_vis_zarr"),
+    Glob("src/*.cpp"),
+)
+Default(lib)
