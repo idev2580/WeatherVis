@@ -1,0 +1,58 @@
+[gd_scene load_steps=1 format=3]
+
+[node name="CellSelector" type="PanelContainer"]
+
+[node name="Box" type="VBoxContainer" parent="."]
+layout_mode = 2
+
+[node name="Header" type="Button" parent="Box"]
+layout_mode = 2
+text = "Cell"
+
+[node name="DatasetRow" type="HBoxContainer" parent="Box"]
+layout_mode = 2
+
+[node name="DatasetLabel" type="Label" parent="Box/DatasetRow"]
+custom_minimum_size = Vector2(64, 0)
+layout_mode = 2
+text = "Dataset"
+
+[node name="DatasetOption" type="OptionButton" parent="Box/DatasetRow"]
+layout_mode = 2
+size_flags_horizontal = 3
+
+[node name="LevelRow" type="HBoxContainer" parent="Box"]
+layout_mode = 2
+
+[node name="LevelLabel" type="Label" parent="Box/LevelRow"]
+custom_minimum_size = Vector2(64, 0)
+layout_mode = 2
+text = "Level"
+
+[node name="LevelOption" type="OptionButton" parent="Box/LevelRow"]
+layout_mode = 2
+size_flags_horizontal = 3
+
+[node name="VarRow" type="HBoxContainer" parent="Box"]
+layout_mode = 2
+
+[node name="VarLabel" type="Label" parent="Box/VarRow"]
+custom_minimum_size = Vector2(64, 0)
+layout_mode = 2
+text = "Variable"
+
+[node name="VarOption" type="OptionButton" parent="Box/VarRow"]
+layout_mode = 2
+size_flags_horizontal = 3
+
+[node name="DerivedRow" type="HBoxContainer" parent="Box"]
+layout_mode = 2
+
+[node name="DerivedLabel" type="Label" parent="Box/DerivedRow"]
+custom_minimum_size = Vector2(64, 0)
+layout_mode = 2
+text = "Derived"
+
+[node name="DerivedOption" type="OptionButton" parent="Box/DerivedRow"]
+layout_mode = 2
+size_flags_horizontal = 3

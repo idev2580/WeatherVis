@@ -25,7 +25,7 @@ SPEC의 Dataset Import/Load, 상단 재생 컨트롤러, 좌측 설정 패널, �
 ```text
 scenes/*.tscn ──signal──▶ scripts/*.cs (AppState, DatasetRegistry, LoadPlanner, PlaybackState)
         ▲                                                    │ TextureLayered 업로드
-        └── VisualizationHost ◀── Visualization(5종 셰이더) ◀── DataCache/CacheStore
+        └── VisualizationPanel ◀── Visualization(Label + EarthModel 5종 + Colorbar) ◀── DataCache/CacheStore
                                                           ▲
                                               native/zarr_bridge (GDExtension, TensorStore)
 ```
@@ -73,28 +73,50 @@ scenes/*.tscn ──signal──▶ scripts/*.cs (AppState, DatasetRegistry, Loa
 ### Plan 4. 재생 상태 + TopBar — [x] 완료 (2026-11-03, 로그: `agents-logs/20261103-1847-plan-4-playback-topbar-core-1.md`)
 
 - 파일: `scripts/Core/PlaybackState.cs`, `AppState.cs`, `scenes/TopBar.tscn`, `scripts/UI/TopBar.cs`.
-- 기능: `Initial/Prev/Play-Pause/Next/End/Repeat`, 프레임 인덱스·시각 표시, TimeSlider(슬라이더↔텍스트 동기화), Prediction 리드타임 선택(로드 상한 내). `PlaybackState.current_frame → DataCache.slice(t) → VisualizationHost` 단방향 흐름.
+- 기능: `Initial/Prev/Play-Pause/Next/End/Repeat`, 프레임 인덱스·시각 표시, TimeSlider(슬라이더↔텍스트 동기화), Prediction 리드타임 선택(로드 상한 내). `PlaybackState.current_frame → DataCache.slice(t) → VisualizationPanel` 단방향 흐름.
 - 검증: 프레임 이동 시 모든 Visualization 동기 갱신, 반복 재생 루프 확인.
 
-### Plan 5. Visualization + 셰이더 (핵심) — [ ] 미완료
+### Plan 5. DataSelector + 파생값 — [ ] 미완료
 
-- 파일: `scenes/Visualization.tscn`, `scripts/Viz/VisualizationHost.cs`, `VisualizationPanel.cs`, `EarthProjection.cs`, `Colorbar.cs`, `HoverProbe.cs`, `shaders/earth.gdshader`(5종 분기), `shaders/colorbar.gdshader`.
-- 기능:
-  - ScreenSplitController: 1/2(가로·세로)/4 분할 `GridContainer` 동적 배치. 각 셀 = Label + 뷰포트 + Colorbar.
-  - EarthModel 5종을 하나의 셰이더 `projection_mode` uniform 분기로 구현. 샘플러 nearest 고정. Sphere는 `SphereMesh` 정적 사용(선택 최적화인 icosphere 인스턴싱은 제외).
-  - 호버: 마우스 UV → 위경도 역산(C#) → 최근접 격자값 + 위경도 툴팁. 셰이더 수식과 단일 상수 공유(`EarthProjection.cs` ↔ `earth.gdshader`).
-  - 선택 채널의 전체 시퀀스를 `TextureLayered(R32F)` 1회 업로드, 프레임 이동은 레이어 인덱스 변경만.
-- 검증: 5종 투영 스크린샷 육안 확인, 호버값 = CPU 직접조회값 일치 확인.
+- SPEC 근거: 데이터 선택자는 Dataset Load 이후에 활성화되며 데이터셋 선택, 레벨 선택, 변수 선택, 유도값 선택을 드롭다운으로 제공한다. GT만큼은 개별 데이터셋이 아니라 `GT` 단일 항목으로 선택한다. Deterministic은 `raw`·`SquaredError`를, Ensemble은 `raw(member#)`·`SquaredError(member#)`·`mean`·`variance`·`CRPS`를 제공한다. 유도값은 표출 선택 시 Compute Shader로 계산하거나, 로드 확정 시점에 미리 계산해 캐싱한다(캐시 파일에 저장).
+- 순서 사유: SPEC의 GPU 업로드 주체가 DataSelector의 채널 선택이므로(최적화 정책 3), 채널 선택 상태와 파생값 계산을 Visualization보다 먼저 구현한다(사용자 결정 A-5). DataSelectorPanel이 제어할 "선택한 Visualization" 셀은 다음 계획에서 생기므로, Plan 5에서는 셀별 선택 상태를 `AppState`가 기본값으로 보유하고 DataSelectorPanel이 이를 편집한다(프로젝트 Approach의 상태 단일 소유 원칙).
+- 파일:
+  - `scenes/DataSelectorPanel.tscn`, `scripts/UI/DataSelectorPanel.cs` — 4단 드롭다운(데이터셋/레벨/변수/유도값). 타입별 유도값 옵션 분기, GT 단일 항목 규칙, Ensemble 멤버 미선택 시 거부.
+  - `scripts/Core/DerivedMetrics.cs(+ .glsl compute)` — `mean`·`variance`·`SquaredError`·`CRPS` 계산. CRPS 정의: 멤버 경험분포 vs GT 단일값(가우시안 가정 금지, 초안은 정렬 기반 경험식).
+  - `AppState`에 셀별 선택 상태(데이터셋·레벨·변수·유도값) 보유 추가.
+- 기능·흐름:
+  - 로드 확정 시 파생값을 사전계산하고 `data/cache/`에 저장한다. Compute Shader 도입은 후속 최적화 단계에서 교체한다.
+  - 타입별 유도값 옵션 분기(GT raw만 / Deterministic raw·SquaredError / Ensemble raw·SquaredError·mean·variance·CRPS).
+- 검증:
+  - 타입별 드롭다운 옵션 구성을 headless 패널 상태로 확인한다(GT 단일 항목, Deterministic/Ensemble 옵션 분기, 멤버 미선택 거부).
+  - 합성 가우시안 픽스처로 mean/variance 해석값 대조, CRPS 단조성(스프레드 증가→CRPS 증가) 확인.
 
-### Plan 6. DataSelector + 파생값 — [ ] 미완료
+### Plan 6. Visualization + 셰이더 (핵심) — [ ] 미완료
 
-- 파일: `scenes/DataSelectorPanel.tscn`, `scripts/UI/DataSelectorPanel.cs`, `scripts/Core/DerivedMetrics.cs(+ .glsl compute)`.
-- 선택 규칙:
-  - GT: 유도값 `raw`만. 데이터셋 목록에 개별 GT가 아닌 `GT` 단일 항목.
-  - Deterministic: `raw`, `SquaredError`(vs GT).
-  - Ensemble: `raw(member#)`, `SquaredError(member#)`, `mean`, `variance`, `CRPS`. 멤버 미선택 시 거부.
-- 계산: 로드 확정 시 사전계산+`data/cache/` 저장 우선, Compute Shader는 Plan 5 이후 교체. CRPS 정의: 멤버 경험분포 vs GT 단일값(가우시안 가정 금지, 초안은 정렬 기반 경험식).
-- 검증: 합성 가우시안 픽스처로 mean/variance 해석값 대조, CRPS 단조성(스프레드 증가→CRPS 증가) 확인.
+- SPEC 근거: 오른쪽 패널은 왼쪽 패널 설정에 따라 여러 Visualization을 표출한다. `VisualizationPanel`은 여러 Visualization을 담는 Container이고, 셀인 `Visualization`의 구성은 Label(if set) + EarthModel(Sphere | EquiangularGrid | Mercator | Robinson | Mollweide) + Colorbar이다. `ScreenSplitController`는 LeftPanel > VisualizationConfigurationPanel 소속으로 VisualizationPanel을 얼마나·어떻게 나눌지 정의한다. 최적화 정책상 Fragment Shader가 픽셀의 위경도를 구해 텍스쳐 샘플링하고(샘플러 기본 nearest), 호버도 셰이더와 동일하게 위경도+격자값을 읽는다. GPU 업로드는 DataSelector(Plan 5)의 채널 선택 시 해당 채널 전체 Sequence를 `Texture2DArray`로 1회만 올리고 애니메이션 중 실시간 로딩을 하지 않는다. UI 골격은 `.tscn`, 로직은 C#이다.
+- 순서 사유: 표시 채널이 Plan 5의 DataSelector에서 나오므로 Visualization을 뒤에 구현한다(사용자 결정 A-5). 구 Plan 5의 임시 채널 규칙안은 폐기한다.
+- 파일:
+  - `scenes/VisualizationPanel.tscn`, `scripts/Viz/VisualizationPanel.cs` — 컨테이너. 분할 지정에 따라 셀을 동적 배치한다.
+  - `scenes/Visualization.tscn`, `scripts/Viz/Visualization.cs` — 셀. 구성은 Label(if set) + EarthModel + Colorbar.
+  - `scenes/ScreenSplitController.tscn`, `scripts/Viz/ScreenSplitController.cs` — 분할 정의 UI. 분할 구성은 행×열 직접 지정이다(사용자 결정 A-3).
+  - `scripts/Viz/EarthProjection.cs` — 투영 정/역변환 + 격자 매핑의 C# 이중 구현. 셰이더들과 수식·상수를 공유한다. (기작성분 유지)
+  - `scripts/Viz/HoverProbe.cs` — 호버 위치 → 위경도 → 최근접 격자값 계산. 표시 내용은 위경도 값과 그 격자의 값이다.
+  - `scripts/Viz/Colorbar.cs` — 값 범위 표시.
+  - `shaders/earth_sphere.gdshader`, `earth_equiangular.gdshader`, `earth_mercator.gdshader`, `earth_robinson.gdshader`, `earth_mollweide.gdshader` — 투영별 분리(사용자 결정 A-4). icosphere 인스턴싱 최적화는 생략한다(SPEC에서 선택사항으로 명시).
+  - `shaders/colorbar.gdshader` — Colorbar 표시.
+  - `AppState`가 분할 지정과 선택된 Visualization을 보유한다(프로젝트 Approach의 상태 단일 소유 원칙).
+- 기능·흐름:
+  - 분할 변경(ScreenSplitController) → VisualizationPanel이 셀을 재배치한다.
+  - 셀의 EarthModel 전환 → 해당 투영 셰이더로 전환된다.
+  - GPU 업로드: Plan 5가 정한 채널의 전체 시퀀스를 `Texture2DArray`로 1회 업로드하고, 프레임 이동은 레이어 인덱스 변경만으로 처리한다.
+  - 재생 프레임 이동 시 모든 셀은 `PlaybackState` 구독으로 동기 갱신된다.
+  - 결측 셀은 회색으로 표시한다.
+- 검증:
+  - 5종 투영을 에디터 실행 스크린샷으로 육안 확인한다.
+  - 호버 표시값과 `DataCache` 직접 조회값이 일치함을 확인한다.
+  - 분할 지정(행×열) 변경 시 셀 재배치와 Label·Colorbar 구성을 확인한다.
+  - 프레임 이동 시 전체 셀 동기 갱신을 확인한다.
+- 선택된 셀 표시는 테두리 강조로 한다(사용자 결정 A-6).
 
 ### Plan 7. 설정/도움말, 캐시, 마무리 — [ ] 미완료
 
@@ -106,13 +128,13 @@ scenes/*.tscn ──signal──▶ scripts/*.cs (AppState, DatasetRegistry, Loa
 
 - `dotnet build` + `godot --headless --import` (스캐폴드/매 단계).
 - 픽스처 기반: Import 판별 3종, GT 중복 거부, 빈 구간 경고, 결측 회색, 호버값 일치, 파생값 해석값 대조.
-- 수동 E2E: Import → Load → 분할(4) → 5종 투영 → 재생 → 리드타임 변경 1사이클.
+- 수동 E2E: Import → Load → 분할 지정 → 5종 투영 → 재생 → 리드타임 변경 1사이클.
 - 최고위험 검증: **Plan 1 브리지 실데이터 읽기**(TensorStore+zarr 실매체). 실패 시 전체 일정 정체이므로 가장 먼저 스파이크로 검증한다.
 
 ## Risks / Open Questions
 
 - Risk: C# 안정 Zarr 구현 부재 → GDExtension 필수. 완화: Plan 1을 스파이크 우선, Mock 폴백으로 UI 병행.
-- Risk: `TextureLayered` R32F 대용량(720프레임×고해상도) VRAM. 완화: Load 범위 경고 임계 + 필요시 다운샘플 옵션(Settings).
+- Risk: `Texture2DArray` 대용량(720프레임×고해상도) VRAM. 완화: Load 범위 경고 임계 + 필요시 다운샘플 옵션(Settings).
 - Risk: Godot 4.7 .NET 미설치 환경(CI/본機). 가정: 개발機에 Godot 4.7 .NET 설치 후 진행.
 - Open: CRPS 공식 확정 필요(경험분포 정렬식 채택 가정). Open: `level`이 복수 차원(pressure+height)인 zarr의 취급 — 첫 번째 비앙상블 후보를 level로 묻는 다이얼로그 확장으로 대응 예정.
 - Non-goals: 웹/모바일 대응, WeatherBench2 외 포맷, 구면 icosphere 인스턴싱 최적화(선택사항이므로 제외).

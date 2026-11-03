@@ -1,9 +1,10 @@
-[gd_scene load_steps=5 format=3]
+[gd_scene load_steps=6 format=3]
 
 [ext_resource type="Script" path="res://scripts/Main.cs" id="1_main"]
 [ext_resource type="PackedScene" path="res://scenes/TopBar.tscn" id="2_top"]
 [ext_resource type="PackedScene" path="res://scenes/DatasetListPanel.tscn" id="3_list"]
 [ext_resource type="PackedScene" path="res://scenes/DatasetLoadPanel.tscn" id="4_load"]
+[ext_resource type="PackedScene" path="res://scenes/DataSelectorPanel.tscn" id="5_sel"]
 
 [node name="Main" type="Control"]
 layout_mode = 3
@@ -39,10 +40,20 @@ layout_mode = 2
 [node name="DatasetLoad" parent="Layout/MainView/LeftPanel" instance=ExtResource("4_load")]
 layout_mode = 2
 
+[node name="VisualizationConfigurationPanel" type="VBoxContainer" parent="Layout/MainView/LeftPanel"]
+layout_mode = 2
+
+[node name="ConfigHeader" type="Label" parent="Layout/MainView/LeftPanel/VisualizationConfigurationPanel"]
+layout_mode = 2
+text = "Configuration"
+
+[node name="DataSelector" parent="Layout/MainView/LeftPanel/VisualizationConfigurationPanel" instance=ExtResource("5_sel")]
+layout_mode = 2
+
 [node name="RightPanel" type="VBoxContainer" parent="Layout/MainView"]
 layout_mode = 2
 size_flags_horizontal = 3
 
 [node name="VizPlaceholder" type="Label" parent="Layout/MainView/RightPanel"]
 layout_mode = 2
-text = "Visualization panels arrive in Plan 5."
+text = "Visualization panels arrive in Plan 6."

@@ -20,6 +20,9 @@
     <Compile Include="../../scripts/Core/TimeUtils.cs" />
     <Compile Include="../../scripts/Core/PlaybackState.cs" />
     <Compile Include="../../scripts/Core/AppState.cs" />
+    <Compile Include="../../scripts/Core/ChannelSelection.cs" />
+    <Compile Include="../../scripts/Core/ChannelOptions.cs" />
+    <Compile Include="../../scripts/Core/DerivedMetrics.cs" />
     <Compile Include="*.cs" Exclude="RegressionChecks.csproj" />
   </ItemGroup>
 </Project>

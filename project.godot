@@ -1,6 +1,10 @@
 ; Engine configuration file.
 ; It's best edited using the editor UI and not directly,
 ; since the parameters that go here are not all obvious.
+;
+; Format:
+;   [section] ; section goes between []
+;   param=value ; assign values to parameters
 
 config_version=5
 
@@ -9,14 +13,13 @@ config_version=5
 config/name="WeatherVisGodot"
 config/description="WeatherBench2 gridded weather data visualization (desktop)."
 run/main_scene="res://scenes/Main.tscn"
-config/features=PackedStringArray("4.7", "Forward Plus")
+config/features=PackedStringArray("4.7", "C#", "Forward Plus")
 boot_splash/bg_color=Color(0.09, 0.11, 0.14, 1)
 
 [display]
 
 window/size/viewport_width=1600
 window/size/viewport_height=900
-window/size/resizable=true
 
 [dotnet]
 
@@ -24,5 +27,4 @@ project/assembly_name="WeatherVisGodot"
 
 [rendering]
 
-renderer/rendering_method="forward_plus"
 renderer/rendering_method.mobile="forward_plus"
