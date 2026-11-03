@@ -1,0 +1,13 @@
+[configuration]
+
+entry_symbol = "weathervis_zarr_init"
+compatibility_minimum = "4.7"
+
+[libraries]
+
+macos.debug.arm64 = "res://native/build/macos/arm64/template_debug/weather_vis_zarr.dylib"
+macos.release.arm64 = "res://native/build/macos/arm64/template_release/weather_vis_zarr.dylib"
+linux.debug.x86_64 = "res://native/build/linux/x86_64/template_debug/weather_vis_zarr.so"
+linux.release.x86_64 = "res://native/build/linux/x86_64/template_release/weather_vis_zarr.so"
+windows.debug.x86_64 = "res://native/build/windows/x86_64/template_debug/weather_vis_zarr.dll"
+windows.release.x86_64 = "res://native/build/windows/x86_64/template_release/weather_vis_zarr.dll"

@@ -1,0 +1,103 @@
+using System;
+using Godot;
+using WeatherVisGodot.Core;
+
+namespace WeatherVisGodot.UI;
+
+/// <summary>
+/// Left-panel dataset list: shows imported datasets and opens the import
+/// dialog. Owns the <see cref="DatasetRegistry"/> until Plan 4 centralizes
+/// state into AppState.
+/// </summary>
+public partial class DatasetListPanel : VBoxContainer
+{
+    [Signal]
+    public delegate void DatasetsChangedEventHandler();
+
+    private static readonly PackedScene ImportDialogScene =
+        GD.Load<PackedScene>("res://scenes/ImportDialog.tscn");
+
+    public DatasetRegistry Registry { get; } = new();
+    public Func<IZarrReader> ReaderFactory { get; set; } = CreateDefaultReader;
+
+    private ItemList _list = null!;
+    private Button _importButton = null!;
+    private Button _removeButton = null!;
+
+    public override void _Ready()
+    {
+        _list = GetNode<ItemList>("DatasetList");
+        _importButton = GetNode<Button>("ButtonRow/ImportButton");
+        _removeButton = GetNode<Button>("ButtonRow/RemoveButton");
+        _importButton.Pressed += OnImportPressed;
+        _removeButton.Pressed += OnRemovePressed;
+        Refresh();
+    }
+
+    private void OnImportPressed()
+    {
+        var dialog = ImportDialogScene.Instantiate<ImportDialog>();
+        AddChild(dialog);
+        dialog.Setup(ReaderFactory);
+        dialog.ImportConfirmed += OnDialogConfirmed;
+        dialog.TreeExiting += Refresh;
+        dialog.PopupCentered();
+    }
+
+    private void OnDialogConfirmed(ImportDialog dialog, string path, int convention, string ensembleDim)
+    {
+        try
+        {
+            using var reader = ReaderFactory();
+            Registry.Import(reader, path,
+                new ImportOptions((TimeConvention)convention,
+                    string.IsNullOrEmpty(ensembleDim) ? null : ensembleDim));
+        }
+        catch (Exception e) when (e is ImportRejectedException || e is IOException)
+        {
+            dialog.ShowError(e.Message);
+            return;
+        }
+        dialog.QueueFree();
+        Refresh();
+        EmitSignal(SignalName.DatasetsChanged);
+    }
+
+    private void OnRemovePressed()
+    {
+        var selected = _list.GetSelectedItems();
+        if (selected.Length == 0) return;
+        int idx = selected[0];
+        string id = (string)_list.GetItemMetadata(idx);
+        Registry.Remove(id);
+        Refresh();
+        EmitSignal(SignalName.DatasetsChanged);
+    }
+
+    private void Refresh()
+    {
+        if (_list == null) return;
+        _list.Clear();
+        foreach (var ds in Registry.Datasets)
+        {
+            string tag = ds.Kind switch
+            {
+                DatasetKind.GroundTruth => "[GT]",
+                DatasetKind.DeterministicForecast => "[DET]",
+                _ => "[ENS]",
+            };
+            int idx = _list.AddItem($"{tag} {ds.Name}  ({ds.ValidStart:g}..{ds.ValidEnd:g})");
+            _list.SetItemMetadata(idx, ds.Id);
+        }
+    }
+
+    private static IZarrReader CreateDefaultReader()
+    {
+        try { return new NativeZarrReader(); }
+        catch (Exception e)
+        {
+            GD.PushWarning($"Native reader unavailable, using mock: {e.Message}");
+            return new ZarrBridgeMock();
+        }
+    }
+}
