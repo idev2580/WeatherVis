@@ -70,7 +70,7 @@ scenes/*.tscn ──signal──▶ scripts/*.cs (AppState, DatasetRegistry, Loa
   - 적재: 확정 순간 해당 범위의 모든 채널을 CPU 메모리에 일괄 로드(인터랙션 중 분할 로딩 금지, SPEC §3 준수).
 - 검증: 부분 결측 구간 Load → 회색 셀 표시, 빈 구간 Load → 경고 확인.
 
-### Plan 4. 재생 상태 + TopBar — [ ] 미완료
+### Plan 4. 재생 상태 + TopBar — [x] 완료 (2026-11-03, 로그: `agents-logs/20261103-1847-plan-4-playback-topbar-core-1.md`)
 
 - 파일: `scripts/Core/PlaybackState.cs`, `AppState.cs`, `scenes/TopBar.tscn`, `scripts/UI/TopBar.cs`.
 - 기능: `Initial/Prev/Play-Pause/Next/End/Repeat`, 프레임 인덱스·시각 표시, TimeSlider(슬라이더↔텍스트 동기화), Prediction 리드타임 선택(로드 상한 내). `PlaybackState.current_frame → DataCache.slice(t) → VisualizationHost` 단방향 흐름.

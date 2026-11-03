@@ -20,9 +20,19 @@ public partial class DatasetListPanel : VBoxContainer
     public DatasetRegistry Registry { get; } = new();
     public Func<IZarrReader> ReaderFactory { get; set; } = CreateDefaultReader;
 
+    private AppState? _appState;
+    private DatasetRegistry ActiveRegistry => _appState?.Registry ?? Registry;
+
     private ItemList _list = null!;
     private Button _importButton = null!;
     private Button _removeButton = null!;
+
+    /// <summary>Shares one <see cref="AppState"/> (Plan 4). Unbound panels keep local state.</summary>
+    public void Bind(AppState state)
+    {
+        _appState = state;
+        Refresh();
+    }
 
     public override void _Ready()
     {
@@ -49,7 +59,7 @@ public partial class DatasetListPanel : VBoxContainer
         try
         {
             using var reader = ReaderFactory();
-            Registry.Import(reader, path,
+            ActiveRegistry.Import(reader, path,
                 new ImportOptions((TimeConvention)convention,
                     string.IsNullOrEmpty(ensembleDim) ? null : ensembleDim));
         }
@@ -60,6 +70,7 @@ public partial class DatasetListPanel : VBoxContainer
         }
         dialog.QueueFree();
         Refresh();
+        _appState?.NotifyDatasetsChanged();
         EmitSignal(SignalName.DatasetsChanged);
     }
 
@@ -69,8 +80,9 @@ public partial class DatasetListPanel : VBoxContainer
         if (selected.Length == 0) return;
         int idx = selected[0];
         string id = (string)_list.GetItemMetadata(idx);
-        Registry.Remove(id);
+        ActiveRegistry.Remove(id);
         Refresh();
+        _appState?.NotifyDatasetsChanged();
         EmitSignal(SignalName.DatasetsChanged);
     }
 
@@ -78,7 +90,7 @@ public partial class DatasetListPanel : VBoxContainer
     {
         if (_list == null) return;
         _list.Clear();
-        foreach (var ds in Registry.Datasets)
+        foreach (var ds in ActiveRegistry.Datasets)
         {
             string tag = ds.Kind switch
             {

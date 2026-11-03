@@ -125,6 +125,79 @@ Check(TimeUtils.Format(0, "hours since 1959-01-01") == "1959-01-01 00:00", "epoc
 Check(TimeUtils.Format(6, "hours since 1959-01-01") == "1959-01-01 06:00", "6h formats");
 Check(TimeUtils.Format(42, "nope") == "42", "unparseable units fall back to raw");
 
+// ---- 7. Plan 4: AppState + PlaybackState ----
+var app = new AppState();
+using (var r = new ZarrBridgeMock())
+    app.Registry.Import(r, root + "/mini_gt.zarr", new ImportOptions(TimeConvention.ValidTime));
+using (var r = new ZarrBridgeMock())
+    app.Registry.Import(r, root + "/mini_forecast.zarr", new ImportOptions(TimeConvention.ValidTime));
+Check(app.Registry.Datasets[0].TimeUnit == "hours since 1959-01-01", "time units plumbed from schema");
+var outcome4 = app.Load(() => new ZarrBridgeMock(), new LoadRequest(0, 30, 720));
+Check(outcome4.Warning is null, "plan4 load no warning");
+Check(app.Playback.FrameCount == 6, $"union frames 6 (got {app.Playback.FrameCount})");
+Check(app.FormatCurrentTime() == "1959-01-01 00:00", "current time formats via units");
+Check(app.Cache.Has(app.Registry.Datasets[0].Id, "temperature"),
+    "cache filled by AppState.Load");
+Check(app.Playback.HasLeadChoice, "forecast load offers leads");
+Check(app.Playback.LeadOptions.SequenceEqual(new long[] { 0, 6, 12 }), "lead options 0/6/12");
+Check(app.Playback.SelectedLeadHours == 0, "default lead is smallest");
+Check(app.Playback.SelectLead(6), "select lead 6");
+Check(!app.Playback.SelectLead(999), "reject unknown lead");
+
+// ---- 8. Plan 4: navigation / repeat / play ----
+var pb = app.Playback;
+Check(pb.SetFrame(2) && pb.CurrentIndex == 2 && pb.CurrentTime == 12, "goto frame 2 = t12");
+Check(!pb.SetFrame(2), "same frame reports no change");
+Check(pb.SetFrame(99) && pb.CurrentIndex == 5, "frame clamps to last");
+Check(pb.SetFrame(-5) && pb.CurrentIndex == 0, "frame clamps to first");
+pb.SetFrame(5);
+pb.SetRepeat(false);
+pb.SetPlaying(true);
+Check(!pb.StepNext() && !pb.IsPlaying && pb.CurrentIndex == 5, "end stops playback without repeat");
+pb.SetRepeat(true);
+Check(pb.StepNext() && pb.CurrentIndex == 0, "repeat wraps to first");
+Check(pb.StepPrev() && pb.CurrentIndex == 5, "repeat wraps prev to last");
+pb.SetRepeat(false);
+pb.SetFrame(0);
+pb.SetPlaying(true);
+Check(pb.Update(1.2) && pb.CurrentIndex == 2 && pb.IsPlaying, "Update(1.2s) advances 2 frames");
+Check(pb.Update(10.0) && pb.CurrentIndex == 5 && !pb.IsPlaying, "long update clamps at end and stops");
+Check(!pb.Update(1.0), "no advance while paused");
+
+// ---- 9. Plan 4: one event keeps every subscriber in sync ----
+int subA = 0, subB = 0;
+pb.Changed += (_, _) => subA++;
+pb.Changed += (_, _) => subB++;
+pb.SetFrame(1);
+Check(subA == 1 && subB == 1, "both subscribers see one frame change");
+Check(!app.Playback.SelectLead(999) && subA == 1, "rejected lead raises no event");
+
+// ---- 10. Plan 4: empty range is safe ----
+var appEmpty = new AppState();
+using (var r = new ZarrBridgeMock())
+    appEmpty.Registry.Import(r, root + "/mini_gt.zarr", new ImportOptions(TimeConvention.ValidTime));
+var outcomeEmpty = appEmpty.Load(() => new ZarrBridgeMock(), new LoadRequest(1000, 2000, 0));
+Check(outcomeEmpty.Warning is not null, "empty range still warns via AppState.Load");
+Check(appEmpty.Playback.FrameCount == 0, "empty load has no frames");
+Check(appEmpty.FormatCurrentTime() == "—", "empty time shows em-dash");
+Check(!appEmpty.Playback.SetFrame(0) && !appEmpty.Playback.StepNext(), "empty navigation is no-op");
+appEmpty.Playback.SetPlaying(true);
+Check(!appEmpty.Playback.IsPlaying, "cannot play with no frames");
+Check(!appEmpty.Playback.HasLeadChoice && !appEmpty.Playback.SelectLead(0), "no leads without forecast");
+
+// ---- 11. Plan 4: GT-only load has no lead choice; dataset events fire ----
+var appGt = new AppState();
+using (var r = new ZarrBridgeMock())
+    appGt.Registry.Import(r, root + "/mini_gt.zarr", new ImportOptions(TimeConvention.ValidTime));
+int dsEvents = 0, loadEvents = 0;
+appGt.DatasetsChanged += (_, _) => dsEvents++;
+appGt.LoadChanged += (_, _) => loadEvents++;
+appGt.NotifyDatasetsChanged();
+appGt.Load(() => new ZarrBridgeMock(), new LoadRequest(0, 30, 0));
+Check(dsEvents == 1 && loadEvents == 1, "dataset/load events fire once");
+Check(!appGt.Playback.HasLeadChoice, "GT-only load offers no leads");
+Check(appGt.Playback.FrameCount == 6, "GT-only load still builds 6 frames");
+
 Console.WriteLine(failures == 0 ? "ALL PASS" : $"{failures} FAILURES");
 return failures;
 
@@ -138,7 +211,7 @@ sealed class PermutingReader(IZarrReader inner) : IZarrReader
             a.Shape.Length >= 2
                 ? new ZarrArraySchema(a.Name, a.Dtype, a.Shape.Reverse().ToArray(),
                       a.DimNames.Reverse().ToArray())
-                : a).ToList());
+                : a).ToList(), schema.TimeUnits);
     }
 
     public void ReadF32(string varName, long[] origin, long[] shape, float[] dst)

@@ -2,7 +2,7 @@
 
 [ext_resource type="Script" path="res://scripts/UI/DatasetLoadPanel.cs" id="1_load"]
 
-[node name="DatasetLoadPanel" type="VBoxContainer" parent="."]
+[node name="DatasetLoadPanel" type="VBoxContainer"]
 script = ExtResource("1_load")
 
 [node name="HeaderLabel" type="Label" parent="."]

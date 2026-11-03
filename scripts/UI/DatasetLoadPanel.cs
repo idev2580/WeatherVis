@@ -18,7 +18,24 @@ public partial class DatasetLoadPanel : VBoxContainer
     public DataCache Cache { get; } = new();
     public Func<IZarrReader> ReaderFactory { get; set; } = () => new ZarrBridgeMock();
 
+    private AppState? _appState;
+    private bool _boundSubscribed;
+    private DatasetRegistry? ActiveRegistry => _appState?.Registry ?? _registry;
+    private DataCache ActiveCache => _appState?.Cache ?? Cache;
+
     private DatasetRegistry? _registry;
+
+    /// <summary>Shares one <see cref="AppState"/> (Plan 4). Unbound panels keep local state.</summary>
+    public void Bind(AppState state)
+    {
+        _appState = state;
+        if (!_boundSubscribed)
+        {
+            _boundSubscribed = true;
+            _appState.DatasetsChanged += (_, _) => RefreshCoverage();
+        }
+        RefreshCoverage();
+    }
 
     private Label _coverageLabel = null!;
     private HSlider _startSlider = null!;
@@ -57,7 +74,14 @@ public partial class DatasetLoadPanel : VBoxContainer
     public void Setup(DatasetRegistry registry)
     {
         _registry = registry;
-        var datasets = registry.Datasets;
+        RefreshCoverage();
+    }
+
+    /// <summary>Rebuilds coverage/sliders from the active registry.</summary>
+    public void RefreshCoverage()
+    {
+        var datasets = ActiveRegistry?.Datasets;
+        if (datasets is null || _coverageLabel is null) return;
         if (datasets.Count == 0)
         {
             _coverageLabel.Text = "No datasets imported.";
@@ -79,33 +103,43 @@ public partial class DatasetLoadPanel : VBoxContainer
 
     private void OnLoadPressed()
     {
-        if (_registry is null || _registry.Datasets.Count == 0) return;
+        var registry = ActiveRegistry;
+        if (registry is null || registry.Datasets.Count == 0) return;
 
         double start = _startSlider.Value;
         double duration = _durationSlider.Value;
         double leadCap = _leadRow.Visible ? _leadSlider.Value : 0;
         var request = new LoadRequest(start, start + duration, leadCap);
-        var outcome = LoadPlanner.Plan(_registry.Datasets, request);
-
-        if (outcome.Warning is not null)
-            ShowWarning(outcome.Warning);
 
         try
         {
-            using var reader = ReaderFactory();
-            foreach (var plan in outcome.Plans)
-                foreach (var variable in plan.Dataset.Variables)
-                    Cache.LoadDataset(plan.Dataset, plan, variable.Name, reader);
+            LoadOutcome outcome;
+            if (_appState is not null)
+            {
+                // Centralized path: AppState fills the shared cache and
+                // rebuilds the playback timeline (TopBar follows via events).
+                outcome = _appState.Load(ReaderFactory, request);
+            }
+            else
+            {
+                outcome = LoadPlanner.Plan(registry.Datasets, request);
+                using var reader = ReaderFactory();
+                foreach (var plan in outcome.Plans)
+                    foreach (var variable in plan.Dataset.Variables)
+                        ActiveCache.LoadDataset(plan.Dataset, plan, variable.Name, reader);
+            }
+
+            if (outcome.Warning is not null)
+                ShowWarning(outcome.Warning);
+
+            int frames = outcome.Plans.Select(p => p.Frames.Length).DefaultIfEmpty(0).Max();
+            _statusLabel.Text = $"Loaded. Frames: {frames}.";
+            EmitSignal(SignalName.LoadCompleted);
         }
         catch (Exception e)
         {
             _statusLabel.Text = $"Load failed: {e.Message}";
-            return;
         }
-
-        int frames = outcome.Plans.Select(p => p.Frames.Length).DefaultIfEmpty(0).Max();
-        _statusLabel.Text = $"Loaded. Frames: {frames}.";
-        EmitSignal(SignalName.LoadCompleted);
     }
 
     private void ShowWarning(string message)

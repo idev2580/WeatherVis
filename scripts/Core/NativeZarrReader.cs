@@ -186,7 +186,11 @@ public sealed class NativeZarrReader : IZarrReader
                 el.GetProperty("dtype").GetString() ?? "?",
                 shape.ToArray(), dims.ToArray()));
         }
-        return new ZarrStoreSchema(path, arrays);
+        string timeUnits = string.Empty;
+        if (doc.RootElement.TryGetProperty("time_units", out var unitsEl) &&
+            unitsEl.ValueKind == JsonValueKind.String)
+            timeUnits = unitsEl.GetString() ?? string.Empty;
+        return new ZarrStoreSchema(path, arrays, timeUnits);
     }
 
     private static void CheckSlab(string var, long[] origin, long[] shape, long dstLen)

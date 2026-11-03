@@ -22,7 +22,10 @@ public enum StandardDim
 public sealed record ZarrArraySchema(string Name, string Dtype, long[] Shape, string[] DimNames);
 
 /// <summary>Schema of one zarr group (one importable dataset store).</summary>
-public sealed record ZarrStoreSchema(string Path, IReadOnlyList<ZarrArraySchema> Arrays);
+/// <param name="TimeUnits">Raw units of the `time` coordinate
+/// (e.g. "hours since 1959-01-01"); empty when the store carries none.</param>
+public sealed record ZarrStoreSchema(
+    string Path, IReadOnlyList<ZarrArraySchema> Arrays, string TimeUnits = "");
 
 /// <summary>Dimension-name normalization (case-insensitive).</summary>
 public static class DimNames
