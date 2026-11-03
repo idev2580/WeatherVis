@@ -100,6 +100,24 @@ std::vector<std::string> ReadDimNames(const std::string &array_path, int rank) {
   return names;
 }
 
+// Reads a string attribute (e.g. the "units" of the `time` coordinate)
+// from an array's `.zattrs` sidecar. Returns "" when absent/unparsable.
+std::string ReadStringAttr(const std::string &array_path, const std::string &key) {
+  std::ifstream f(array_path + "/.zattrs");
+  if (!f.good()) return "";
+  std::stringstream ss;
+  ss << f.rdbuf();
+  godot::String text(ss.str().c_str());
+  godot::Variant parsed = godot::JSON::parse_string(text);
+  if (parsed.get_type() != godot::Variant::DICTIONARY) return "";
+  godot::Dictionary attrs = parsed;
+  godot::String gkey(key.c_str());
+  if (!attrs.has(gkey)) return "";
+  godot::Variant value = attrs[gkey];
+  if (value.get_type() != godot::Variant::STRING) return "";
+  return std::string(godot::String(value).utf8().get_data());
+}
+
 std::string EscapeJson(const std::string &s) {
   std::string out;
   for (char c : s) {
@@ -171,7 +189,8 @@ WZ_API int64_t wz_schema_json(int64_t handle, char *out, size_t cap) {
     }
     json << "]}";
   }
-  json << "]}";
+  json << "],\"time_units\":\""
+       << EscapeJson(ReadStringAttr(session.group_path + "/time", "units")) << "\"}";
   std::string text = json.str();
   int64_t needed = static_cast<int64_t>(text.size() + 1);
   if (out && cap > 0) {

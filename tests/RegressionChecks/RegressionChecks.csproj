@@ -18,6 +18,8 @@
     <Compile Include="../../scripts/Core/LoadPlanner.cs" />
     <Compile Include="../../scripts/Core/DataCache.cs" />
     <Compile Include="../../scripts/Core/TimeUtils.cs" />
+    <Compile Include="../../scripts/Core/PlaybackState.cs" />
+    <Compile Include="../../scripts/Core/AppState.cs" />
     <Compile Include="*.cs" Exclude="RegressionChecks.csproj" />
   </ItemGroup>
 </Project>

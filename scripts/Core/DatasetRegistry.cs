@@ -120,7 +120,7 @@ public sealed class DatasetRegistry
             LeadHours = leads,
             MemberIds = members,
             EnsembleDim = ensembleDim,
-            TimeUnit = string.Empty,
+            TimeUnit = schema.TimeUnits ?? string.Empty,
             Variables = schema.Arrays
                 .Where(a => a.Shape.Length >= 2)
                 .Select(a => new VariableInfo(a.Name, a.Dtype, a.Shape, a.DimNames))

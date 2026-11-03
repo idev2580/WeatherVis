@@ -66,7 +66,7 @@ public sealed class ZarrBridgeMock : IZarrReader
                     new[] { "time", "prediction_timedelta", "level", "latitude", "longitude" }));
             }
         }
-        return new ZarrStoreSchema(groupPath, arrays);
+        return new ZarrStoreSchema(groupPath, arrays, "hours since 1959-01-01");
     }
 
     public void ReadF32(string varName, long[] origin, long[] shape, float[] dst)

@@ -1,6 +1,9 @@
-[gd_scene load_steps=2 format=3]
+[gd_scene load_steps=5 format=3]
 
 [ext_resource type="Script" path="res://scripts/Main.cs" id="1_main"]
+[ext_resource type="PackedScene" path="res://scenes/TopBar.tscn" id="2_top"]
+[ext_resource type="PackedScene" path="res://scenes/DatasetListPanel.tscn" id="3_list"]
+[ext_resource type="PackedScene" path="res://scenes/DatasetLoadPanel.tscn" id="4_load"]
 
 [node name="Main" type="Control"]
 layout_mode = 3
@@ -10,3 +13,36 @@ anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
 script = ExtResource("1_main")
+
+[node name="Layout" type="VBoxContainer" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+
+[node name="TopBar" parent="Layout" instance=ExtResource("2_top")]
+layout_mode = 2
+
+[node name="MainView" type="HBoxContainer" parent="Layout"]
+layout_mode = 2
+size_flags_vertical = 3
+
+[node name="LeftPanel" type="VBoxContainer" parent="Layout/MainView"]
+custom_minimum_size = Vector2(340, 0)
+layout_mode = 2
+
+[node name="DatasetList" parent="Layout/MainView/LeftPanel" instance=ExtResource("3_list")]
+layout_mode = 2
+
+[node name="DatasetLoad" parent="Layout/MainView/LeftPanel" instance=ExtResource("4_load")]
+layout_mode = 2
+
+[node name="RightPanel" type="VBoxContainer" parent="Layout/MainView"]
+layout_mode = 2
+size_flags_horizontal = 3
+
+[node name="VizPlaceholder" type="Label" parent="Layout/MainView/RightPanel"]
+layout_mode = 2
+text = "Visualization panels arrive in Plan 5."

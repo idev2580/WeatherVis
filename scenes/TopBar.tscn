@@ -1,0 +1,92 @@
+[gd_scene load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/UI/TopBar.cs" id="1_topbar"]
+
+[node name="TopBar" type="VBoxContainer"]
+script = ExtResource("1_topbar")
+
+[node name="MenuRow" type="HBoxContainer" parent="."]
+layout_mode = 2
+
+[node name="TitleLabel" type="Label" parent="MenuRow"]
+layout_mode = 2
+size_flags_horizontal = 3
+text = "WeatherVisGodot"
+
+[node name="SettingsButton" type="Button" parent="MenuRow"]
+layout_mode = 2
+text = "Settings"
+
+[node name="HelpButton" type="Button" parent="MenuRow"]
+layout_mode = 2
+text = "Help"
+
+[node name="PlaybackRow" type="HBoxContainer" parent="."]
+layout_mode = 2
+
+[node name="FirstButton" type="Button" parent="PlaybackRow"]
+layout_mode = 2
+text = "First"
+tooltip_text = "Go to first frame"
+
+[node name="PrevButton" type="Button" parent="PlaybackRow"]
+layout_mode = 2
+text = "Prev"
+tooltip_text = "Go to previous frame"
+
+[node name="PlayButton" type="Button" parent="PlaybackRow"]
+layout_mode = 2
+text = "Play"
+tooltip_text = "Play / pause"
+
+[node name="NextButton" type="Button" parent="PlaybackRow"]
+layout_mode = 2
+text = "Next"
+tooltip_text = "Go to next frame"
+
+[node name="LastButton" type="Button" parent="PlaybackRow"]
+layout_mode = 2
+text = "Last"
+tooltip_text = "Go to last frame"
+
+[node name="RepeatButton" type="Button" parent="PlaybackRow"]
+layout_mode = 2
+toggle_mode = true
+text = "Repeat"
+tooltip_text = "Loop playback"
+
+[node name="LeadLabel" type="Label" parent="PlaybackRow"]
+layout_mode = 2
+text = "Lead (h):"
+
+[node name="LeadOption" type="OptionButton" parent="PlaybackRow"]
+layout_mode = 2
+tooltip_text = "Prediction lead time to display (loaded range only)"
+
+[node name="InfoRow" type="HBoxContainer" parent="."]
+layout_mode = 2
+
+[node name="FrameIndexLabel" type="Label" parent="InfoRow"]
+layout_mode = 2
+size_flags_horizontal = 3
+text = "Frame -/-"
+
+[node name="FrameTimeLabel" type="Label" parent="InfoRow"]
+layout_mode = 2
+size_flags_horizontal = 3
+text = "-"
+
+[node name="TimeSliderRow" type="HBoxContainer" parent="."]
+layout_mode = 2
+
+[node name="TimeSlider" type="HSlider" parent="TimeSliderRow"]
+layout_mode = 2
+size_flags_horizontal = 3
+min_value = 0.0
+max_value = 0.0
+step = 1.0
+
+[node name="FrameEdit" type="LineEdit" parent="TimeSliderRow"]
+custom_minimum_size = Vector2(90, 0)
+layout_mode = 2
+placeholder_text = "frame #"
