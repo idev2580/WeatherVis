@@ -1,0 +1,19 @@
+[gd_scene load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/UI/HelpDialog.cs" id="1_help"]
+
+[node name="HelpDialog" type="AcceptDialog"]
+title = "Help"
+ok_button_text = "Close"
+script = ExtResource("1_help")
+
+[node name="Main" type="VBoxContainer" parent="."]
+custom_minimum_size = Vector2(560, 0)
+layout_mode = 2
+
+[node name="HelpText" type="RichTextLabel" parent="Main"]
+custom_minimum_size = Vector2(560, 420)
+layout_mode = 2
+bbcode_enabled = true
+scroll_active = true
+text = "Loading..."

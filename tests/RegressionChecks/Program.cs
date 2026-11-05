@@ -15,7 +15,26 @@ void Check(bool cond, string name)
     if (!cond) failures++;
 }
 
-string root = "/Users/idev/Projects/WeatherVisGodot/data/samples";
+string root = FindSamples();
+
+static string FindSamples()
+{
+    // Walk up from the test binary (and the CWD as a fallback) so the
+    // harness runs on any checkout path or OS.
+    var starts = new[] { AppContext.BaseDirectory, Environment.CurrentDirectory };
+    foreach (string start in starts)
+    {
+        var dir = new DirectoryInfo(start);
+        while (dir is not null)
+        {
+            string cand = Path.Combine(dir.FullName, "data", "samples");
+            if (Directory.Exists(cand))
+                return cand;
+            dir = dir.Parent;
+        }
+    }
+    throw new DirectoryNotFoundException("data/samples not found above " + AppContext.BaseDirectory);
+}
 
 // ---- 1. GT order independence (t2m + level variable) ----
 var reg = new DatasetRegistry();
@@ -377,6 +396,265 @@ Check(reloaded.TryResolveGrid(app5, selMean, 12.0, 6, out var meanGrid2, out _, 
     && meanGrid.SequenceEqual(meanGrid2), "reloaded grid identical");
 Directory.Delete(tmpCache, recursive: true);
 
+// ---- 18. Plan 5: gaussian fixture vs analytic values ----
+var rng = new Random(12345);
+const int gn = 20000;
+var gauss = new float[gn];
+for (int i = 0; i < gn; i += 2)
+{
+    double u1 = 1.0 - rng.NextDouble();
+    double u2 = 1.0 - rng.NextDouble();
+    double r = Math.Sqrt(-2.0 * Math.Log(u1));
+    double t = 2.0 * Math.PI * u2;
+    gauss[i] = (float)(10.0 + 2.0 * r * Math.Cos(t));
+    if (i + 1 < gn) gauss[i + 1] = (float)(10.0 + 2.0 * r * Math.Sin(t));
+}
+Check(Math.Abs(DerivedMetrics.MeanOf(gauss) - 10.0) < 0.05, "gaussian mean ~= 10");
+Check(Math.Abs(DerivedMetrics.VarianceOf(gauss) - 4.0) < 0.15, "gaussian variance ~= 4");
+float[] sym = { 6f, 8f, 10f, 12f, 14f };
+Check(DerivedMetrics.MeanOf(sym) == 10f, "symmetric gaussian-spread mean exact");
+Check(Math.Abs(DerivedMetrics.VarianceOf(sym) - 8f) < 1e-6, "symmetric variance = 2 sigma^2");
+
+// ---- 19. Plan 6: projection roundtrips + background + aspect ----
+bool roundOk = true;
+foreach (var mode in new[] { EarthProjectionMode.Equiangular, EarthProjectionMode.Mercator,
+    EarthProjectionMode.Robinson, EarthProjectionMode.Mollweide })
+{
+    foreach (var (la, lo) in new[] { (0.0, 0.0), (45.0, 90.0), (-30.0, 200.0), (80.0, 315.0) })
+    {
+        if (!EarthProjection.TryForward(mode, la, lo, out double u, out double v) ||
+            !EarthProjection.TryInverse(mode, u, v, 1.0, out double la2, out double lo2))
+        { roundOk = false; break; }
+        double dlo = Math.Abs(lo2 - lo);
+        if (dlo > 180) dlo = 360 - dlo;
+        if (Math.Abs(la2 - la) > 1e-4 || dlo > 1e-4) roundOk = false;
+    }
+}
+Check(roundOk, "forward->inverse roundtrip 4 planar modes");
+Check(EarthProjection.TryInverse(EarthProjectionMode.Sphere, 0.5, 0.5, 1.0,
+    out double slat, out double slon) && Math.Abs(slat) < 1.0 &&
+    (Math.Abs(slon) < 1.0 || slon > 359.0), "sphere center looks at lat/lon 0");
+Check(!EarthProjection.TryInverse(EarthProjectionMode.Sphere, 0.0, 0.0, 1.0,
+    out _, out _), "sphere corner is background");
+Check(!EarthProjection.TryInverse(EarthProjectionMode.Mollweide, 0.0, 0.0, 1.0,
+    out _, out _), "mollweide corner is background");
+Check(EarthProjection.AspectRatio(EarthProjectionMode.Equiangular) == 2.0, "equi aspect 2");
+Check(EarthProjection.AspectRatio(EarthProjectionMode.Mollweide) == 2.0, "moll aspect 2");
+Check(EarthProjection.AspectRatio(EarthProjectionMode.Sphere) == 1.0, "sphere aspect 1");
+double mercAspect = EarthProjection.AspectRatio(EarthProjectionMode.Mercator);
+Check(mercAspect > 0.9 && mercAspect < 1.1, $"merc aspect ~1 ({mercAspect:g4})");
+double robAspect = EarthProjection.AspectRatio(EarthProjectionMode.Robinson);
+Check(robAspect > 1.9 && robAspect < 2.0, $"robinson aspect ~1.97 ({robAspect:g4})");
+// GPU-matching rounding: halves go away from zero (GLSL round()).
+// (1.0 * 0.5 is exactly 0.5 in binary, so this pins the tie-break exactly.)
+Check(EarthProjection.TryGridIndex(1.0, 1.0, 0.0, 0.5, 9,
+    0.0, 0.5, 16, out int halfLa, out int halfLo) && halfLa == 1 && halfLo == 1,
+    "half-cell rounds away from zero");
+
+// ---- 20. Plan 6: hover probe vs direct reads ----
+var mgeom = HoverProbe.FromCoords(ZarrBridgeMock.Latitude, ZarrBridgeMock.Longitude);
+Check(mgeom.H == 9 && mgeom.W == 16 && mgeom.LatInvStep < 0, "descending-lat geometry");
+var ageom = HoverProbe.FromCoords(new double[] { -80, -40, 0, 40, 80 },
+    new double[] { 0, 90, 180, 270 });
+Check(ageom.LatInvStep > 0 && ageom.H == 5 && ageom.W == 4, "ascending-lat geometry");
+Check(EarthProjection.TryGridIndex(0.0, 157.5, mgeom.LatFirst, mgeom.LatInvStep, mgeom.H,
+    mgeom.LonFirst, mgeom.LonInvStep, mgeom.W, out int pla, out int plo)
+    && pla == 4 && plo == 7, "grid index of lat0/lon157.5 is (4,7)");
+// End to end: probe the precomputed mean grid, compare with cache members.
+EarthProjection.TryForward(EarthProjectionMode.Equiangular, 0.0, 157.5,
+    out double huv, out double hvv);
+Check(HoverProbe.TryProbe(EarthProjectionMode.Equiangular, huv, hvv, 1.0, mgeom,
+    meanGrid, out double hlat, out double hlon, out float hval)
+    && Math.Abs(hlat) < 1e-9 && Math.Abs(hlon - 157.5) < 1e-9,
+    "probe hits lat0/lon157.5");
+double hsum = 0;
+for (int m = 0; m < 3; m++)
+    hsum += app5.Cache.GetValue(fcEns.Id, "temperature", new Dictionary<StandardDim, int>
+    {
+        [StandardDim.Time] = 2, [StandardDim.Ensemble] = m,
+        [StandardDim.PredictionTimedelta] = 1, [StandardDim.Level] = 1,
+        [StandardDim.Latitude] = 4, [StandardDim.Longitude] = 7,
+    });
+Check(Math.Abs(hval - hsum / 3) < 1e-4, "probe value matches member mean");
+Check(!HoverProbe.TryProbe(EarthProjectionMode.Mollweide, 0.0, 0.0, 1.0, mgeom,
+    meanGrid, out _, out _, out _), "probe outside map is false");
+var capGeom = HoverProbe.FromCoords(
+    new double[] { -80, -60, -40, -20, 0, 20, 40, 60, 80 }, new double[] { 0, 180 });
+Check(HoverProbe.TryProbe(EarthProjectionMode.Equiangular, 0.5, 0.0, 1.0, capGeom,
+    new float[18], out _, out _, out float capVal) && float.IsNaN(capVal),
+    "polar cap probes true with NaN");
+
+// ---- 21. Plan 6: automatic cell labels (A-8) ----
+Check(ChannelOptions.Describe(app5,
+    new ChannelSelection("GT", -1, "2m_temperature", DerivedKind.Raw, -1))
+    == "GT · 2m_temperature @ NoLevel · raw", "GT label");
+Check(ChannelOptions.Describe(app5, detRaw)
+    == $"{fcDet.Name} · temperature @ 850 · raw", "deterministic label");
+Check(ChannelOptions.Describe(app5, ensMean)
+    == $"{fcEns.Name} · temperature @ 1000 · mean", "ensemble mean label");
+Check(ChannelOptions.Describe(app5,
+    new ChannelSelection(fcEns.Id, 1, "temperature", DerivedKind.Raw, 1))
+    == $"{fcEns.Name} · temperature @ 1000 · raw(member 1)", "ensemble member label");
+
+// ---- 22. Plan 6: shared projection (A-7) ----
+var appProj = new AppState();
+Check(appProj.Projection == EarthProjectionMode.Equiangular, "default projection equiangular");
+int projEvents = 0;
+appProj.ProjectionChanged += (_, _) => projEvents++;
+appProj.SetProjection(EarthProjectionMode.Sphere);
+Check(appProj.Projection == EarthProjectionMode.Sphere && projEvents == 1,
+    "projection switches with event");
+appProj.SetProjection(EarthProjectionMode.Sphere);
+Check(projEvents == 1, "same projection raises no event");
+
+// ---- 23. Plan 7: import discrimination (prediction_timedelta + member dim) ----
+WeatherDataset dGt, dDet, dEns;
+using (var r = new ZarrBridgeMock())
+    dGt = new DatasetRegistry().Import(r, root + "/mini_gt.zarr",
+        new ImportOptions(TimeConvention.ValidTime));
+Check(dGt.Kind == DatasetKind.GroundTruth, "no prediction_timedelta -> GT");
+using (var r = new ZarrBridgeMock())
+    dDet = new DatasetRegistry().Import(r, root + "/mini_forecast.zarr",
+        new ImportOptions(TimeConvention.ValidTime));
+Check(dDet.Kind == DatasetKind.DeterministicForecast, "forecast w/o member dim -> deterministic");
+using (var r = new ZarrBridgeMock())
+    dEns = new DatasetRegistry().Import(r, root + "/mini_ensemble.zarr",
+        new ImportOptions(TimeConvention.ValidTime, "number"));
+Check(dEns.Kind == DatasetKind.EnsembleForecast && dEns.EnsembleDim == "number",
+    "forecast + number -> ensemble");
+Check(dEns.MemberIds.SequenceEqual(new long[] { 0, 1, 2 }), "ensemble members 0/1/2");
+bool needDim = false;
+try
+{
+    using var r = new ZarrBridgeMock();
+    new DatasetRegistry().Import(r, root + "/mini_ensemble.zarr",
+        new ImportOptions(TimeConvention.ValidTime));
+}
+catch (ImportRejectedException e) { needDim = e.Message.Contains("Ensemble member dim required"); }
+Check(needDim, "ensemble w/o dim rejected");
+bool badDim = false;
+try
+{
+    using var r = new ZarrBridgeMock();
+    new DatasetRegistry().Import(r, root + "/mini_ensemble.zarr",
+        new ImportOptions(TimeConvention.ValidTime, "nope"));
+}
+catch (ImportRejectedException e) { badDim = e.Message.Contains("not an ensemble candidate"); }
+Check(badDim, "unknown ensemble dim rejected");
+
+// ---- 24. Plan 7: GT overlap rule; forecasts duplicate freely ----
+var regGt = new DatasetRegistry();
+using (var r = new ZarrBridgeMock())
+    regGt.Import(r, root + "/mini_gt.zarr", new ImportOptions(TimeConvention.ValidTime));
+bool overlap = false;
+try
+{
+    using var r = new ZarrBridgeMock();
+    regGt.Import(r, root + "/mini_gt.zarr", new ImportOptions(TimeConvention.ValidTime));
+}
+catch (ImportRejectedException e) { overlap = e.Message.Contains("overlaps"); }
+Check(overlap, "same-range GT rejected");
+using (var r = new TimeShiftReader(new ZarrBridgeMock()))
+    regGt.Import(r, root + "/mini_gt.zarr", new ImportOptions(TimeConvention.ValidTime));
+Check(regGt.GroundTruths.Count() == 2, "non-overlapping GT allowed");
+var regFc = new DatasetRegistry();
+using (var r = new ZarrBridgeMock())
+    regFc.Import(r, root + "/mini_forecast.zarr", new ImportOptions(TimeConvention.ValidTime));
+using (var r = new ZarrBridgeMock())
+    regFc.Import(r, root + "/mini_forecast.zarr", new ImportOptions(TimeConvention.ValidTime));
+Check(regFc.Datasets.Count == 2, "duplicate forecast allowed");
+
+// ---- 25. Plan 7: ensemble candidates + suggestion ----
+ZarrStoreSchema ensSchema;
+using (var r = new ZarrBridgeMock()) ensSchema = r.Open(root + "/mini_ensemble.zarr");
+Check(DatasetRegistry.FindEnsembleCandidates(ensSchema).Contains("number"),
+    "number is a candidate");
+ZarrStoreSchema detSchema;
+using (var r = new ZarrBridgeMock()) detSchema = r.Open(root + "/mini_forecast.zarr");
+Check(DatasetRegistry.FindEnsembleCandidates(detSchema).Count == 0,
+    "deterministic has no candidates");
+Check(DatasetRegistry.SuggestEnsembleDim(new[] { "foo", "member" }) == "member",
+    "suggest prefers member");
+Check(DatasetRegistry.SuggestEnsembleDim(new[] { "REALIZATION", "x" }) == "REALIZATION",
+    "suggest case-insensitive");
+Check(DatasetRegistry.SuggestEnsembleDim(new[] { "zeta", "alpha" }) == "zeta",
+    "suggest falls back to first");
+Check(DatasetRegistry.SuggestEnsembleDim(Array.Empty<string>()) is null,
+    "suggest empty is null");
+
+// ---- 26. Plan 7: load-allowed semantics (any-cover loads, empty warns) ----
+var regAny = new DatasetRegistry();
+WeatherDataset gAny;
+using (var r = new ZarrBridgeMock())
+    gAny = regAny.Import(r, root + "/mini_gt.zarr", new ImportOptions(TimeConvention.ValidTime));
+var partial = LoadPlanner.Plan(new[] { gAny }, new LoadRequest(-100, 12, 0));
+Check(partial.Warning is null, "partial overlap loads w/o warning");
+Check(partial.Plans[0].Frames.SequenceEqual(new double[] { 0, 6, 12 }), "partial frames 0/6/12");
+var none = LoadPlanner.Plan(new[] { gAny }, new LoadRequest(1000, 2000, 0));
+Check(none.Warning is not null && none.Plans[0].Frames.Length == 0,
+    "empty range warns with no frames");
+Check(LoadPlanner.MaxLeadHours == 720, "lead cap constant 720");
+var capA = LoadPlanner.Plan(new[] { fcDet }, new LoadRequest(0, 30, 0));
+var capB = LoadPlanner.Plan(new[] { fcDet }, new LoadRequest(0, 30, -50));
+Check(capA.Plans[0].LeadEndIndexExclusive == 1 &&
+    capA.Plans[0].LeadEndIndexExclusive == capB.Plans[0].LeadEndIndexExclusive,
+    "negative lead cap clamps to 0 (keeps lead 0)");
+var capC = LoadPlanner.Plan(new[] { fcDet }, new LoadRequest(0, 30, 720));
+var capD = LoadPlanner.Plan(new[] { fcDet }, new LoadRequest(0, 30, 100000));
+Check(capC.Plans[0].LeadEndIndexExclusive == capD.Plans[0].LeadEndIndexExclusive,
+    "lead cap clamps to 720");
+
+// ---- 27. Plan 7: derived closed forms (CRPS 2/9, ensemble MeanSquaredError) ----
+Check(Math.Abs(DerivedMetrics.CRPSValue(new float[] { 9, 10, 11 }, 10f) - 2f / 9f) < 1e-6,
+    "CRPS 9/10/11 vs 10 = 2/9");
+var selMse = new ChannelSelection(fcEns.Id, 1, "temperature", DerivedKind.MeanSquaredError, -1);
+Check(app5.Derived.TryResolveGrid(app5, selMse, 12.0, 6, out var mseGrid, out _, out _),
+    "resolve ensemble MeanSquaredError");
+float gTruth = app5.Cache.GetValue(gtDs.Id, "temperature", new Dictionary<StandardDim, int>
+{
+    [StandardDim.Time] = 2, [StandardDim.Level] = 1,
+    [StandardDim.Latitude] = 4, [StandardDim.Longitude] = 7,
+});
+float mseExpect = meanGrid[4 * 16 + 7] - gTruth;
+Check(Math.Abs(mseGrid[4 * 16 + 7] - mseExpect * mseExpect) < 1e-3,
+    "MeanSquaredError matches (mean-gt)^2");
+
+// ---- 28. Plan 7: cache store (stats, clear-keeps-others, dir switch, link) ----
+Check(new CacheStore().Dir == CacheStore.DefaultDir && CacheStore.DefaultDir == "data/cache",
+    "default cache dir data/cache");
+string tmpCs = Path.Combine(Path.GetTempPath(), "wvd_cs_" + Guid.NewGuid().ToString("N"));
+string tmpCs2 = Path.Combine(Path.GetTempPath(), "wvd_cs2_" + Guid.NewGuid().ToString("N"));
+var store = new CacheStore(tmpCs);
+Check(store.Ensure() && Directory.Exists(tmpCs), "ensure creates dir");
+var st0 = store.Stats();
+Check(st0.Files == 0 && st0.Bytes == 0, "fresh dir stats zero");
+app5.Derived.CacheDir = tmpCs;
+int nSaved = app5.Derived.SaveCache();
+Check(nSaved == app5.Derived.Count && nSaved > 0, $"derived files saved ({nSaved})");
+var st1 = store.Stats();
+Check(st1.Files == nSaved && st1.Bytes > 0, "stats count files and bytes");
+File.WriteAllText(Path.Combine(tmpCs, "keep.txt"), "user file");
+int nCleared = store.Clear();
+Check(nCleared == nSaved, $"clear deletes {nSaved} bin files");
+Check(File.Exists(Path.Combine(tmpCs, "keep.txt")) &&
+    Directory.GetFiles(tmpCs, "*.bin").Length == 0, "clear keeps non-cache files");
+int dirEvents = 0;
+store.DirChanged += (_, _) => dirEvents++;
+Check(!store.TrySetDir("   "), "blank dir rejected");
+Check(store.TrySetDir(tmpCs2) && dirEvents == 1 && store.Dir == tmpCs2,
+    "dir switch accepted with event");
+var appCache = new AppState();
+Check(appCache.Derived.CacheDir is null, "derived cache off until applied");
+appCache.CacheStore.TrySetDir(tmpCs2);
+Check(appCache.Derived.CacheDir == tmpCs2, "dir change repoints derived cache");
+var appCache2 = new AppState();
+appCache2.CacheStore.TrySetDir(tmpCs2);
+appCache2.ApplyCacheSettings();
+Check(Directory.Exists(tmpCs2) && appCache2.Derived.CacheDir == tmpCs2,
+    "apply ensures and links derived cache");
+Directory.Delete(tmpCs, recursive: true);
+Directory.Delete(tmpCs2, recursive: true);
+
 Console.WriteLine(failures == 0 ? "ALL PASS" : $"{failures} FAILURES");
 return failures;
 
@@ -388,15 +666,15 @@ sealed class PermutingReader(IZarrReader inner) : IZarrReader
         var schema = inner.Open(groupPath);
         return new ZarrStoreSchema(schema.Path, schema.Arrays.Select(a =>
             a.Shape.Length >= 2
-                ? new ZarrArraySchema(a.Name, a.Dtype, a.Shape.Reverse().ToArray(),
-                      a.DimNames.Reverse().ToArray())
+                ? new ZarrArraySchema(a.Name, a.Dtype, Enumerable.Reverse(a.Shape).ToArray(),
+                      Enumerable.Reverse(a.DimNames).ToArray())
                 : a).ToList(), schema.TimeUnits);
     }
 
     public void ReadF32(string varName, long[] origin, long[] shape, float[] dst)
     {
-        long[] io = origin.Reverse().ToArray();
-        long[] ishape = shape.Reverse().ToArray();
+        long[] io = Enumerable.Reverse(origin).ToArray();
+        long[] ishape = Enumerable.Reverse(shape).ToArray();
         var tmp = new float[dst.Length];
         inner.ReadF32(varName, io, ishape, tmp);
         TransposeReverse(tmp, ishape, dst);
@@ -427,4 +705,22 @@ sealed class PermutingReader(IZarrReader inner) : IZarrReader
             dst[n] = src[srcFlat];
         }
     }
+}
+
+/// <summary>Wraps a reader and shifts the `time` coordinate by +1000.</summary>
+sealed class TimeShiftReader(IZarrReader inner) : IZarrReader
+{
+    public ZarrStoreSchema Open(string groupPath) => inner.Open(groupPath);
+
+    public void ReadF32(string varName, long[] origin, long[] shape, float[] dst) =>
+        inner.ReadF32(varName, origin, shape, dst);
+
+    public void ReadF64(string varName, long[] origin, long[] shape, double[] dst)
+    {
+        inner.ReadF64(varName, origin, shape, dst);
+        if (varName == "time")
+            for (int i = 0; i < dst.Length; i++) dst[i] += 1000;
+    }
+
+    public void Dispose() => inner.Dispose();
 }

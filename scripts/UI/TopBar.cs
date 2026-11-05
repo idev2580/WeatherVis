@@ -18,6 +18,11 @@ public partial class TopBar : VBoxContainer
     [Signal]
     public delegate void FrameSelectedEventHandler(int index);
 
+    private static readonly PackedScene SettingsScene =
+        GD.Load<PackedScene>("res://scenes/SettingsDialog.tscn");
+    private static readonly PackedScene HelpScene =
+        GD.Load<PackedScene>("res://scenes/HelpDialog.tscn");
+
     private AppState? _state;
     private bool _updating;
 
@@ -60,10 +65,8 @@ public partial class TopBar : VBoxContainer
         _frameEdit.TextSubmitted += OnFrameTextSubmitted;
         _leadOption.ItemSelected += OnLeadItemSelected;
 
-        GetNode<Button>("MenuRow/SettingsButton").Pressed += () =>
-            ShowStub("Settings (cache path, nearest-neighbor display) arrive in Plan 7.");
-        GetNode<Button>("MenuRow/HelpButton").Pressed += () =>
-            ShowStub("Help (controls and shortcuts) arrives in Plan 7.");
+        GetNode<Button>("MenuRow/SettingsButton").Pressed += OnSettingsPressed;
+        GetNode<Button>("MenuRow/HelpButton").Pressed += OnHelpPressed;
 
         Refresh();
     }
@@ -180,13 +183,20 @@ public partial class TopBar : VBoxContainer
         playback.SelectLead(playback.LeadOptions[(int)itemIndex]);
     }
 
-    private void ShowStub(string message)
+    private void OnSettingsPressed()
     {
-        var dialog = new AcceptDialog
-        {
-            Title = "Not yet",
-            DialogText = message,
-        };
+        var dialog = SettingsScene.Instantiate<SettingsDialog>();
+        AddChild(dialog);
+        if (_state is not null)
+            dialog.Bind(_state);
+        dialog.Confirmed += dialog.QueueFree;
+        dialog.Canceled += dialog.QueueFree;
+        dialog.PopupCentered();
+    }
+
+    private void OnHelpPressed()
+    {
+        var dialog = HelpScene.Instantiate<HelpDialog>();
         AddChild(dialog);
         dialog.Confirmed += dialog.QueueFree;
         dialog.Canceled += dialog.QueueFree;

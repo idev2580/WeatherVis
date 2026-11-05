@@ -3,8 +3,10 @@ using System;
 namespace WeatherVisGodot.Core;
 
 /// <summary>
-/// Earth projection modes. Ordinal matches the shader `projection_mode`
-/// uniform in <c>shaders/earth.gdshader</c> (keep in sync).
+/// Earth projection modes. Each mode has its own shader file (A-4):
+/// <c>shaders/earth_sphere.gdshader</c>, <c>earth_equiangular.gdshader</c>,
+/// <c>earth_mercator.gdshader</c>, <c>earth_robinson.gdshader</c>,
+/// <c>earth_mollweide.gdshader</c>. Formulas and constants must match.
 /// </summary>
 public enum EarthProjectionMode
 {
@@ -61,6 +63,10 @@ public static class EarthProjection
     /// <summary>Mercator half-height: y(+85deg). Same derivation in the shader.</summary>
     public static double MercatorYMax =>
         Math.Log(Math.Tan(Math.PI / 4.0 + ToRad(MercatorLatLimitDeg) / 2.0));
+
+    /// <summary>tan(fov/2) of the fixed sphere camera (sphere shader uniform).</summary>
+    public static double SphereTanHalfFov =>
+        Math.Tan(ToRad(SphereCamFovDeg) / 2.0);
 
     private static double ToRad(double deg) => deg * Math.PI / 180.0;
     private static double ToDeg(double rad) => rad * 180.0 / Math.PI;
@@ -188,11 +194,16 @@ public static class EarthProjection
             }
             case EarthProjectionMode.Mollweide:
             {
+                // Bisection (Newton's method diverges near the poles where
+                // the derivative vanishes; bisection always converges).
                 double target = Math.PI * Math.Sin(ToRad(latDeg));
-                double theta = target / 2.0; // seed
-                for (int k = 0; k < 8; k++)
-                    theta -= (2.0 * theta + Math.Sin(2.0 * theta) - target)
-                        / (2.0 + 2.0 * Math.Cos(2.0 * theta));
+                double lo = -Math.PI / 2.0, hi = Math.PI / 2.0, theta = 0;
+                for (int k = 0; k < 50; k++)
+                {
+                    theta = (lo + hi) / 2.0;
+                    if (2.0 * theta + Math.Sin(2.0 * theta) < target) lo = theta;
+                    else hi = theta;
+                }
                 yHalf = Sqrt2;
                 y = Sqrt2 * Math.Sin(theta);
                 x = 2.0 * Sqrt2 / Math.PI * ToRad(lon) * Math.Cos(theta);
@@ -245,9 +256,25 @@ public static class EarthProjection
     }
 
     /// <summary>
+    /// Container aspect ratio (width / height) that renders the map
+    /// undistorted. Sphere fits any rect (the shader letterboxes with
+    /// background); 1.0 keeps grid cells square.
+    /// </summary>
+    public static double AspectRatio(EarthProjectionMode mode) => mode switch
+    {
+        EarthProjectionMode.Sphere => 1.0,
+        EarthProjectionMode.Equiangular => 2.0,
+        EarthProjectionMode.Mercator => Math.PI / MercatorYMax,
+        EarthProjectionMode.Robinson => RobinsonX * Math.PI / RobinsonY,
+        EarthProjectionMode.Mollweide => 2.0,
+        _ => 2.0,
+    };
+
+    /// <summary>
     /// Nearest grid indices for a lat/lon under uniform spacing
-    /// (same rounding the shader uses). Returns false when the latitude
-    /// row is out of range (polar cap → gray); longitude always wraps.
+    /// (same rounding the shader uses: halves away from zero, matching
+    /// GLSL round()). Returns false when the latitude row is out of range
+    /// (polar cap → gray); longitude always wraps.
     /// </summary>
     public static bool TryGridIndex(double latDeg, double lonDeg,
         double latMin, double latInvStep, int latCount,
@@ -261,9 +288,9 @@ public static class EarthProjection
         double dLon = wrapped - lonMin;
         dLon %= 360.0;
         if (dLon < 0) dLon += 360.0;
-        int lo = (int)Math.Round(dLon * lonInvStep);
+        int lo = (int)Math.Round(dLon * lonInvStep, MidpointRounding.AwayFromZero);
         lonIdx = ((lo % lonCount) + lonCount) % lonCount;
-        int la = (int)Math.Round((latDeg - latMin) * latInvStep);
+        int la = (int)Math.Round((latDeg - latMin) * latInvStep, MidpointRounding.AwayFromZero);
         if (la < 0 || la >= latCount) return false;
         latIdx = la;
         return true;

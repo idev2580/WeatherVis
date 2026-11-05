@@ -16,6 +16,13 @@
   채널은 DataSelector가 정한다.
 - A-6 (2026-11-03, 사용자 답변): 선택된 Visualization 셀의 표시 방식은
   테두리 강조로 한다.
+- A-7 (2026-11-04, 사용자 답변): EarthModel 투영 선택은 전체 공유이다.
+  (셀마다 개별 선택이 아니라, 한 곳에서 바꾸면 모든 셀에 함께 적용.)
+  선택 UI는 LeftPanel > VisualizationConfigurationPanel에 둔다.
+- A-8 (2026-11-04, 사용자 답변): 셀 Label은 채널 자동 표시이다.
+  (데이터셋/변수/레벨/유도값 텍스트 자동 생성, 별도 입력 UI 없음.)
+- A-9 (2026-11-04, 사용자 답변): 값→색상 컬러맵은 Viridis 계열이다.
+  (1차 질문에서 None of the above → 재질문으로 확정. 결측 회색 유지.)
 
 - A-1 (2026-11-03, 사용자 답변): time 좌표 표시는 units를 파싱해 날짜시각으로
   표시한다. 실측 units는 `hours since 1959-01-01`, calendar는

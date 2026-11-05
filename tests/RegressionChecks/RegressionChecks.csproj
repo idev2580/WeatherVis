@@ -3,7 +3,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
     <OutputType>Exe</OutputType>
-    <TargetFramework>net10.0</TargetFramework>
+    <TargetFramework>net8.0</TargetFramework>
     <Nullable>enable</Nullable>
     <UseAppHost>false</UseAppHost>
     <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
@@ -23,6 +23,9 @@
     <Compile Include="../../scripts/Core/ChannelSelection.cs" />
     <Compile Include="../../scripts/Core/ChannelOptions.cs" />
     <Compile Include="../../scripts/Core/DerivedMetrics.cs" />
+    <Compile Include="../../scripts/Core/CacheStore.cs" />
+    <Compile Include="../../scripts/Viz/EarthProjection.cs" />
+    <Compile Include="../../scripts/Viz/HoverProbe.cs" />
     <Compile Include="*.cs" Exclude="RegressionChecks.csproj" />
   </ItemGroup>
 </Project>

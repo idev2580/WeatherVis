@@ -1,18 +1,20 @@
-[gd_scene load_steps=6 format=3]
+[gd_scene load_steps=8 format=3]
 
 [ext_resource type="Script" path="res://scripts/Main.cs" id="1_main"]
 [ext_resource type="PackedScene" path="res://scenes/TopBar.tscn" id="2_top"]
 [ext_resource type="PackedScene" path="res://scenes/DatasetListPanel.tscn" id="3_list"]
 [ext_resource type="PackedScene" path="res://scenes/DatasetLoadPanel.tscn" id="4_load"]
 [ext_resource type="PackedScene" path="res://scenes/DataSelectorPanel.tscn" id="5_sel"]
+[ext_resource type="PackedScene" path="res://scenes/ScreenSplitController.tscn" id="6_split"]
+[ext_resource type="PackedScene" path="res://scenes/VisualizationPanel.tscn" id="7_viz"]
 
 [node name="Main" type="Control"]
 layout_mode = 3
 anchors_preset = 15
 anchor_right = 1.0
 anchor_bottom = 1.0
-grow_horizontal = 2
-grow_vertical = 2
+grow_horizontal = 1
+grow_vertical = 1
 script = ExtResource("1_main")
 
 [node name="Layout" type="VBoxContainer" parent="."]
@@ -20,8 +22,8 @@ layout_mode = 1
 anchors_preset = 15
 anchor_right = 1.0
 anchor_bottom = 1.0
-grow_horizontal = 2
-grow_vertical = 2
+grow_horizontal = 1
+grow_vertical = 1
 
 [node name="TopBar" parent="Layout" instance=ExtResource("2_top")]
 layout_mode = 2
@@ -34,26 +36,37 @@ size_flags_vertical = 3
 custom_minimum_size = Vector2(340, 0)
 layout_mode = 2
 
-[node name="DatasetList" parent="Layout/MainView/LeftPanel" instance=ExtResource("3_list")]
+[node name="LeftScroll" type="ScrollContainer" parent="Layout/MainView/LeftPanel"]
+layout_mode = 2
+size_flags_vertical = 3
+
+[node name="LeftContent" type="VBoxContainer" parent="Layout/MainView/LeftPanel/LeftScroll"]
+layout_mode = 2
+size_flags_horizontal = 3
+
+[node name="DatasetList" parent="Layout/MainView/LeftPanel/LeftScroll/LeftContent" instance=ExtResource("3_list")]
 layout_mode = 2
 
-[node name="DatasetLoad" parent="Layout/MainView/LeftPanel" instance=ExtResource("4_load")]
+[node name="DatasetLoad" parent="Layout/MainView/LeftPanel/LeftScroll/LeftContent" instance=ExtResource("4_load")]
 layout_mode = 2
 
-[node name="VisualizationConfigurationPanel" type="VBoxContainer" parent="Layout/MainView/LeftPanel"]
+[node name="VisualizationConfigurationPanel" type="VBoxContainer" parent="Layout/MainView/LeftPanel/LeftScroll/LeftContent"]
 layout_mode = 2
 
-[node name="ConfigHeader" type="Label" parent="Layout/MainView/LeftPanel/VisualizationConfigurationPanel"]
+[node name="ConfigHeader" type="Label" parent="Layout/MainView/LeftPanel/LeftScroll/LeftContent/VisualizationConfigurationPanel"]
 layout_mode = 2
 text = "Configuration"
 
-[node name="DataSelector" parent="Layout/MainView/LeftPanel/VisualizationConfigurationPanel" instance=ExtResource("5_sel")]
+[node name="ScreenSplit" parent="Layout/MainView/LeftPanel/LeftScroll/LeftContent/VisualizationConfigurationPanel" instance=ExtResource("6_split")]
+layout_mode = 2
+
+[node name="DataSelector" parent="Layout/MainView/LeftPanel/LeftScroll/LeftContent/VisualizationConfigurationPanel" instance=ExtResource("5_sel")]
 layout_mode = 2
 
 [node name="RightPanel" type="VBoxContainer" parent="Layout/MainView"]
 layout_mode = 2
 size_flags_horizontal = 3
 
-[node name="VizPlaceholder" type="Label" parent="Layout/MainView/RightPanel"]
+[node name="VisualizationPanel" parent="Layout/MainView/RightPanel" instance=ExtResource("7_viz")]
 layout_mode = 2
-text = "Visualization panels arrive in Plan 6."
+size_flags_vertical = 3

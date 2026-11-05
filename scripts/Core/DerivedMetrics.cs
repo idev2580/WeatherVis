@@ -522,7 +522,7 @@ public sealed class DerivedStore
                 byte[] magic = br.ReadBytes(4);
                 if (Encoding.ASCII.GetString(magic) != Magic) continue;
                 int count = br.ReadInt32();
-                if (count < 0 || count != fs.Length - 8) continue;
+                if (count < 0 || (long)count * 4 != fs.Length - 8) continue;
                 var grid = new float[count];
                 for (int i = 0; i < count; i++) grid[i] = br.ReadSingle();
                 if (!widths.TryGetValue(key.Ds, out int w) || w <= 0 || count % w != 0)

@@ -1,0 +1,73 @@
+[gd_scene load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/UI/SettingsDialog.cs" id="1_settings"]
+
+[node name="SettingsDialog" type="AcceptDialog"]
+title = "Settings"
+ok_button_text = "Close"
+script = ExtResource("1_settings")
+
+[node name="Main" type="VBoxContainer" parent="."]
+custom_minimum_size = Vector2(480, 0)
+layout_mode = 2
+
+[node name="CacheHeader" type="Label" parent="Main"]
+layout_mode = 2
+text = "Derived-value cache (saved at load finalize)"
+
+[node name="PathRow" type="HBoxContainer" parent="Main"]
+layout_mode = 2
+
+[node name="PathEdit" type="LineEdit" parent="Main/PathRow"]
+layout_mode = 2
+size_flags_horizontal = 3
+placeholder_text = "Cache directory..."
+
+[node name="BrowseButton" type="Button" parent="Main/PathRow"]
+layout_mode = 2
+text = "Browse..."
+
+[node name="StatsLabel" type="Label" parent="Main"]
+layout_mode = 2
+text = "-"
+
+[node name="CacheButtons" type="HBoxContainer" parent="Main"]
+layout_mode = 2
+alignment = 2
+
+[node name="ApplyButton" type="Button" parent="Main/CacheButtons"]
+layout_mode = 2
+text = "Apply path"
+
+[node name="ClearButton" type="Button" parent="Main/CacheButtons"]
+layout_mode = 2
+text = "Clear cache"
+
+[node name="Sep" type="HSeparator" parent="Main"]
+layout_mode = 2
+
+[node name="SamplerHeader" type="Label" parent="Main"]
+layout_mode = 2
+text = "Texture sampling"
+
+[node name="NearestCheck" type="CheckBox" parent="Main"]
+disabled = true
+layout_mode = 2
+pressed = true
+text = "Nearest-neighbor (fixed)"
+tooltip_text = "SPEC Optimization Policy 1: the texture sampler is always nearest."
+
+[node name="SamplerNote" type="Label" parent="Main"]
+layout_mode = 2
+text = "Grid-mesh decoupling: the fragment shader resolves lat/lon per pixel and samples with nearest. Hover reads use the same math."
+autowrap_mode = 2
+
+[node name="ErrorLabel" type="Label" parent="Main"]
+layout_mode = 2
+theme_override_colors/font_color = Color(1, 0.35, 0.35, 1)
+text = ""
+autowrap_mode = 2
+
+[node name="FileDialog" type="FileDialog" parent="."]
+file_mode = 2
+access = 2

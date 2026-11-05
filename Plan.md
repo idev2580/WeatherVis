@@ -76,7 +76,7 @@ scenes/*.tscn ──signal──▶ scripts/*.cs (AppState, DatasetRegistry, Loa
 - 기능: `Initial/Prev/Play-Pause/Next/End/Repeat`, 프레임 인덱스·시각 표시, TimeSlider(슬라이더↔텍스트 동기화), Prediction 리드타임 선택(로드 상한 내). `PlaybackState.current_frame → DataCache.slice(t) → VisualizationPanel` 단방향 흐름.
 - 검증: 프레임 이동 시 모든 Visualization 동기 갱신, 반복 재생 루프 확인.
 
-### Plan 5. DataSelector + 파생값 — [ ] 미완료
+### Plan 5. DataSelector + 파생값 — [x] 완료 (2026-11-04, 회귀 ALL PASS·가우시안 대조·캐시 roundtrip, 빌드 0 오류. 로그: `agents-logs/20261104-19:37-plan-5-dataselector-derived-done-1.md`)
 
 - SPEC 근거: 데이터 선택자는 Dataset Load 이후에 활성화되며 데이터셋 선택, 레벨 선택, 변수 선택, 유도값 선택을 드롭다운으로 제공한다. GT만큼은 개별 데이터셋이 아니라 `GT` 단일 항목으로 선택한다. Deterministic은 `raw`·`SquaredError`를, Ensemble은 `raw(member#)`·`SquaredError(member#)`·`mean`·`variance`·`CRPS`를 제공한다. 유도값은 표출 선택 시 Compute Shader로 계산하거나, 로드 확정 시점에 미리 계산해 캐싱한다(캐시 파일에 저장).
 - 순서 사유: SPEC의 GPU 업로드 주체가 DataSelector의 채널 선택이므로(최적화 정책 3), 채널 선택 상태와 파생값 계산을 Visualization보다 먼저 구현한다(사용자 결정 A-5). DataSelectorPanel이 제어할 "선택한 Visualization" 셀은 다음 계획에서 생기므로, Plan 5에서는 셀별 선택 상태를 `AppState`가 기본값으로 보유하고 DataSelectorPanel이 이를 편집한다(프로젝트 Approach의 상태 단일 소유 원칙).
@@ -91,7 +91,7 @@ scenes/*.tscn ──signal──▶ scripts/*.cs (AppState, DatasetRegistry, Loa
   - 타입별 드롭다운 옵션 구성을 headless 패널 상태로 확인한다(GT 단일 항목, Deterministic/Ensemble 옵션 분기, 멤버 미선택 거부).
   - 합성 가우시안 픽스처로 mean/variance 해석값 대조, CRPS 단조성(스프레드 증가→CRPS 증가) 확인.
 
-### Plan 6. Visualization + 셰이더 (핵심) — [ ] 미완료
+### Plan 6. Visualization + 셰이더 (핵심) — [x] 완료 (2026-11-04, 엔진 스모크 21/21·5종 투영 스크린샷 육안 확인·회귀 §19~22. 로그: `agents-logs/20261104-19:37-plan-6-visualization-shader-done-1.md`)
 
 - SPEC 근거: 오른쪽 패널은 왼쪽 패널 설정에 따라 여러 Visualization을 표출한다. `VisualizationPanel`은 여러 Visualization을 담는 Container이고, 셀인 `Visualization`의 구성은 Label(if set) + EarthModel(Sphere | EquiangularGrid | Mercator | Robinson | Mollweide) + Colorbar이다. `ScreenSplitController`는 LeftPanel > VisualizationConfigurationPanel 소속으로 VisualizationPanel을 얼마나·어떻게 나눌지 정의한다. 최적화 정책상 Fragment Shader가 픽셀의 위경도를 구해 텍스쳐 샘플링하고(샘플러 기본 nearest), 호버도 셰이더와 동일하게 위경도+격자값을 읽는다. GPU 업로드는 DataSelector(Plan 5)의 채널 선택 시 해당 채널 전체 Sequence를 `Texture2DArray`로 1회만 올리고 애니메이션 중 실시간 로딩을 하지 않는다. UI 골격은 `.tscn`, 로직은 C#이다.
 - 순서 사유: 표시 채널이 Plan 5의 DataSelector에서 나오므로 Visualization을 뒤에 구현한다(사용자 결정 A-5). 구 Plan 5의 임시 채널 규칙안은 폐기한다.
@@ -118,11 +118,11 @@ scenes/*.tscn ──signal──▶ scripts/*.cs (AppState, DatasetRegistry, Loa
   - 프레임 이동 시 전체 셀 동기 갱신을 확인한다.
 - 선택된 셀 표시는 테두리 강조로 한다(사용자 결정 A-6).
 
-### Plan 7. 설정/도움말, 캐시, 마무리 — [ ] 미완료
+### Plan 7. 설정/도움말, 캐시, 마무리 — [x] 완료 (2026-11-04, 회귀 156/156·스모크 15/15·빌드 0 오류. 로그: `agents-logs/20261104-19:51-plan-7-settings-help-cache-1.md`)
 
-- 파일: `scenes/SettingsDialog.tscn`, `HelpDialog.tscn`, `scripts/Core/CacheStore.cs`, `tests/` (Import 판별, GT 중복, Load 허용, 파생값 단위테스트).
-- 기능: Settings(캐시 경로·캐시 지우기·최근접 고정 표시), Help(조작법). `dotnet test` 또는 Godot unit 패널로 회귀.
-- 검증: 전체 SPEC 체크리스트(§Success Criteria) 수동 시나리오 1회 + 단위테스트 전부 통과.
+- 파일: `scenes/SettingsDialog.tscn`, `scenes/HelpDialog.tscn`, `scripts/UI/SettingsDialog.cs`, `scripts/UI/HelpDialog.cs`, `scripts/Core/CacheStore.cs`, `tests/` 확장(§23~28: Import 판별, GT 중복, Load 허용, 파생값 단위테스트, 캐시).
+- 기능: Settings(캐시 경로·캐시 지우기·최근접 고정 표시), Help(조작법). 회귀는 기존 `RegressionChecks` 하네스(`dotnet run`) 확장으로 수행.
+- 검증: 전체 SPEC 체크리스트(§Success Criteria) 대응 시나리오를 엔진 스모크로 1회 + 회귀 156개 전부 통과.
 
 ## Validation Plan
 
