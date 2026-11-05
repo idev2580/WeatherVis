@@ -17,6 +17,15 @@ public sealed class AppState
     public DataCache Cache { get; } = new();
     public PlaybackState Playback { get; } = new();
     public DerivedStore Derived { get; } = new();
+    public CacheStore CacheStore { get; } = new();
+
+    public AppState()
+    {
+        // The settings dialog edits CacheStore.Dir; derived grids follow it.
+        // Derived.CacheDir stays null (in-memory only) until ApplyCacheSettings
+        // or a dir change, so headless harnesses never touch the disk.
+        CacheStore.DirChanged += (_, _) => Derived.CacheDir = CacheStore.Dir;
+    }
 
     public LoadOutcome? LastOutcome { get; private set; }
 
@@ -41,6 +50,10 @@ public sealed class AppState
     /// <summary>Selected cell index (0-based, drives the border highlight).</summary>
     public int SelectedCell { get; private set; }
 
+    /// <summary>Shared earth projection for all cells (A-7).</summary>
+    public EarthProjectionMode Projection { get; private set; } =
+        EarthProjectionMode.Equiangular;
+
     /// <summary>Display units for valid times (e.g. "hours since 1959-01-01").</summary>
     public string TimeUnit { get; private set; } = string.Empty;
 
@@ -59,8 +72,22 @@ public sealed class AppState
     /// <summary>Raised when <see cref="SelectedCell"/> changes.</summary>
     public event EventHandler? SelectedCellChanged;
 
+    /// <summary>Raised when <see cref="Projection"/> changes.</summary>
+    public event EventHandler? ProjectionChanged;
+
     public void NotifyDatasetsChanged() =>
         DatasetsChanged?.Invoke(this, EventArgs.Empty);
+
+    /// <summary>
+    /// Points derived-grid persistence at the cache directory (SPEC: cache
+    /// files are written at load finalize). Called once by the engine
+    /// bootstrap; headless harnesses skip it to stay in-memory.
+    /// </summary>
+    public void ApplyCacheSettings()
+    {
+        CacheStore.Ensure();
+        Derived.CacheDir = CacheStore.Dir;
+    }
 
     /// <summary>Validates and stores one cell's channel rule. Returns false when rejected.</summary>
     public bool TrySetCellSelection(int cell, ChannelSelection sel)
@@ -123,6 +150,14 @@ public sealed class AppState
             CellSelectionsChanged?.Invoke(this, EventArgs.Empty);
     }
 
+    /// <summary>Switches the shared projection (all cells follow).</summary>
+    public void SetProjection(EarthProjectionMode mode)
+    {
+        if (Projection == mode) return;
+        Projection = mode;
+        ProjectionChanged?.Invoke(this, EventArgs.Empty);
+    }
+
     /// <summary>Selects a cell (drives the Plan 6 border highlight).</summary>
     public void SelectCell(int cell)
     {
@@ -147,14 +182,17 @@ public sealed class AppState
         foreach (var plan in outcome.Plans)
             foreach (var variable in plan.Dataset.Variables)
                 Cache.LoadDataset(plan.Dataset, plan, variable.Name, reader);
-        ApplyLoad(outcome);
-        Derived.Precompute(this);
+        // Cells first: LoadChanged/Playback.Changed subscribers (visualization
+        // cells, selector rows) must see a valid per-cell rule when the load
+        // and playback events fire below.
         SyncCellsToSplit();
         if (SelectedCell >= CellCount)
         {
             SelectedCell = CellCount - 1;
             SelectedCellChanged?.Invoke(this, EventArgs.Empty);
         }
+        ApplyLoad(outcome);
+        Derived.Precompute(this);
         return outcome;
     }
 

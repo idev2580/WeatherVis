@@ -1,0 +1,55 @@
+[gd_scene load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/Viz/ScreenSplitController.cs" id="1_split"]
+
+[node name="ScreenSplitController" type="VBoxContainer"]
+script = ExtResource("1_split")
+
+[node name="HeaderLabel" type="Label" parent="."]
+layout_mode = 2
+text = "Screen Split"
+
+[node name="RowsRow" type="HBoxContainer" parent="."]
+layout_mode = 2
+
+[node name="RowsLabel" type="Label" parent="RowsRow"]
+custom_minimum_size = Vector2(80, 0)
+layout_mode = 2
+text = "Rows"
+
+[node name="RowsSpin" type="SpinBox" parent="RowsRow"]
+layout_mode = 2
+size_flags_horizontal = 3
+min_value = 1.0
+max_value = 4.0
+step = 1.0
+value = 1.0
+
+[node name="ColsRow" type="HBoxContainer" parent="."]
+layout_mode = 2
+
+[node name="ColsLabel" type="Label" parent="ColsRow"]
+custom_minimum_size = Vector2(80, 0)
+layout_mode = 2
+text = "Columns"
+
+[node name="ColsSpin" type="SpinBox" parent="ColsRow"]
+layout_mode = 2
+size_flags_horizontal = 3
+min_value = 1.0
+max_value = 4.0
+step = 1.0
+value = 1.0
+
+[node name="ProjectionRow" type="HBoxContainer" parent="."]
+layout_mode = 2
+
+[node name="ProjectionLabel" type="Label" parent="ProjectionRow"]
+custom_minimum_size = Vector2(80, 0)
+layout_mode = 2
+text = "Projection"
+
+[node name="ProjectionOption" type="OptionButton" parent="ProjectionRow"]
+layout_mode = 2
+size_flags_horizontal = 3
+clip_text = true

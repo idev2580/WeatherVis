@@ -113,6 +113,53 @@ public static class ChannelOptions
         return items;
     }
 
+    /// <summary>
+    /// One-line channel label for the visualization cell header (A-8):
+    /// "dataset · variable @ level · derived", e.g.
+    /// "GT · 2m_temperature @ NoLevel · raw" or
+    /// "mini_ensemble · temperature @ 1000 · raw(member 1)".
+    /// </summary>
+    public static string Describe(AppState state, ChannelSelection sel)
+    {
+        string ds;
+        string level;
+        if (sel.IsGroundTruth)
+        {
+            ds = "GT";
+            level = sel.LevelIndex == ChannelSelection.NoLevel ? "NoLevel"
+                : BuildLevelItems(state, sel.DatasetId)
+                    .FirstOrDefault(l => l.Index == sel.LevelIndex)?.Label ?? "?";
+        }
+        else
+        {
+            var d = state.Registry.Datasets.FirstOrDefault(x => x.Id == sel.DatasetId);
+            ds = d?.Name ?? "?";
+            level = sel.LevelIndex == ChannelSelection.NoLevel ? "NoLevel"
+                : (d is not null && sel.LevelIndex >= 0 && sel.LevelIndex < d.Levels.Length
+                    ? d.Levels[sel.LevelIndex].ToString("g") : "?");
+        }
+        string derived = (sel.Derived, sel.MemberIndex) switch
+        {
+            (DerivedKind.Raw, >= 0) => $"raw(member {MemberId(state, sel)})",
+            (DerivedKind.SquaredError, >= 0) => $"squared_error(member {MemberId(state, sel)})",
+            (DerivedKind.Raw, _) => "raw",
+            (DerivedKind.SquaredError, _) => "squared_error",
+            (DerivedKind.Mean, _) => "mean",
+            (DerivedKind.Variance, _) => "variance",
+            (DerivedKind.CRPS, _) => "crps",
+            _ => sel.Derived.ToString(),
+        };
+        return $"{ds} · {sel.VarName} @ {level} · {derived}";
+    }
+
+    private static string MemberId(AppState state, ChannelSelection sel)
+    {
+        var d = state.Registry.Datasets.FirstOrDefault(x => x.Id == sel.DatasetId);
+        return d is not null && sel.MemberIndex >= 0 && sel.MemberIndex < d.MemberIds.Length
+            ? d.MemberIds[sel.MemberIndex].ToString()
+            : "?";
+    }
+
     /// <summary>First usable selection (first dataset entry, first variable/level/derived).</summary>
     public static ChannelSelection? DefaultSelection(AppState state)
     {

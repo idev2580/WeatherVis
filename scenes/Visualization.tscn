@@ -1,0 +1,53 @@
+[gd_scene load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://scripts/Viz/Visualization.cs" id="1_viz"]
+[ext_resource type="Script" path="res://scripts/Viz/Colorbar.cs" id="2_bar"]
+
+[node name="Visualization" type="PanelContainer"]
+size_flags_horizontal = 3
+size_flags_vertical = 3
+script = ExtResource("1_viz")
+
+[node name="VBox" type="VBoxContainer" parent="."]
+layout_mode = 2
+
+[node name="ChannelLabel" type="Label" parent="VBox"]
+layout_mode = 2
+text = "—"
+
+[node name="Aspect" type="AspectRatioContainer" parent="VBox"]
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 3
+ratio = 2.0
+stretch_mode = 2
+alignment_horizontal = 1
+alignment_vertical = 1
+
+[node name="EarthRect" type="ColorRect" parent="VBox/Aspect"]
+layout_mode = 2
+texture_filter = 1
+color = Color(0.09, 0.11, 0.14, 1)
+
+[node name="HoverLabel" type="Label" parent="VBox"]
+layout_mode = 2
+text = ""
+
+[node name="ColorbarRow" type="HBoxContainer" parent="VBox"]
+layout_mode = 2
+script = ExtResource("2_bar")
+
+[node name="MinLabel" type="Label" parent="VBox/ColorbarRow"]
+custom_minimum_size = Vector2(72, 0)
+layout_mode = 2
+text = "—"
+
+[node name="Bar" type="ColorRect" parent="VBox/ColorbarRow"]
+custom_minimum_size = Vector2(0, 14)
+layout_mode = 2
+size_flags_horizontal = 3
+
+[node name="MaxLabel" type="Label" parent="VBox/ColorbarRow"]
+custom_minimum_size = Vector2(72, 0)
+layout_mode = 2
+text = "—"

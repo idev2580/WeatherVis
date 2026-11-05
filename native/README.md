@@ -13,19 +13,24 @@ No-native fallback for UI development: [scripts/Core/ZarrBridgeMock.cs](../scrip
 
 ## Build (dev machine with Godot 4.7 .NET)
 
-1. Check out godot-cpp (branch `godot-4.7`, exact engine match) at
-   `native/thirdparty/godot-cpp` (or export `GODOT_CPP_DIR`), then build it:
-   `scons platform=<macos|linux|windows> target=template_debug` (and release).
-2. Build TensorStore (Bazel or CMake, with the zarr driver) and export
-   `TENSORSTORE_INCLUDE` / `TENSORSTORE_LIB`, or install it system-wide.
-3. Run from `native/`: `scons platform=<...> arch=<...> target=<template_debug|template_release>`.
+1. Check out godot-cpp **master** (it carries `extension_api-4.7.json`;
+   there is no `godot-4.7` branch) at `native/thirdparty/godot-cpp`
+   (or export `GODOT_CPP_DIR`), then build it, e.g.:
+   `scons platform=linux api_version=4.7 target=template_debug` (and release).
+2. Build TensorStore with CMake (the zarr driver is included) and export
+   `TENSORSTORE_INCLUDE` (source dir) / `TENSORSTORE_BUILD` (build dir), or
+   install it system-wide (`TENSORSTORE_LIB`). Build only the aggregate
+   static target (skips tests):
+   `cmake --build <build-dir> --target tensorstore_tensorstore`.
+   All archives link statically into the extension (self-contained output).
+3. Run from `native/`: `scons platform=<...> arch=<...> target=<template_debug|template_release> api_version=4.7`.
 4. The `.gdextension` file maps each platform/arch/target to
    `native/build/<platform>/<arch>/<target>/weather_vis_zarr.<ext>`.
 
-Expected library names for C# P/Invoke resolution:
-`weather_vis_zarr.dll` (Windows), `libweather_vis_zarr.so` (Linux),
-`libweather_vis_zarr.dylib` (macOS). If SCons emits a different prefix,
-rename or adjust `NativeZarrReader.LibraryFileName`.
+Library naming: the build emits `weather_vis_zarr.<ext>` (as the
+`.gdextension` file expects) plus a `libweather_vis_zarr.<ext>` symlink for
+C# `NativeLibrary` resolution (same inode, one shared instance). Windows
+needs no alias (`weather_vis_zarr.dll` in both places).
 
 ## Current status
 

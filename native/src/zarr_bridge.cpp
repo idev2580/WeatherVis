@@ -7,6 +7,7 @@
 
 #include "zarr_bridge.h"
 
+#include <cstring>
 #include <filesystem>
 #include <fstream>
 #include <mutex>
@@ -25,6 +26,8 @@
 #include <godot_cpp/variant/utility_functions.hpp>
 
 #include <tensorstore/array.h>
+#include <tensorstore/cast.h>
+#include <tensorstore/data_type.h>
 #include <tensorstore/index_space/dim_expression.h>
 #include <tensorstore/open.h>
 #include <tensorstore/tensorstore.h>
@@ -57,8 +60,10 @@ tensorstore::TensorStore<> OpenArrayStore(const std::string &array_path) {
                                   tensorstore::OpenMode::open);
   auto result = future.result();
   if (!result.ok()) {
+    // message() is a non-nul-terminated view; copy before logging.
+    std::string msg(result.status().message());
     godot::UtilityFunctions::printerr("zarr_bridge: open failed for ", array_path.c_str(),
-                                      ": ", result.status().message().data());
+                                      ": ", msg.c_str());
     return {};
   }
   return result.value();
@@ -224,21 +229,28 @@ int ReadSlab(int64_t handle, const char *var, const int64_t *origin, const int64
     count *= shape[i];
   }
   if (out_len < count) return WZ_ERR_BUFFER;
+  if (count == 0) return WZ_OK;
 
   tensorstore::TensorStore<> sub = store;
   for (int i = 0; i < rank; ++i) {
     sub = sub | tensorstore::Dims(i).ClosedInterval(origin[i], origin[i] + shape[i] - 1);
   }
+  // TensorStore -> in-memory Array reads go through Read (Copy is
+  // TensorStore -> TensorStore). Cast normalizes the stored dtype
+  // (e.g. int64 coords) to the requested buffer type; Read accepts the
+  // Result-wrapped source directly.
   if (as_double) {
-    auto dest = tensorstore::AllocateArray<double>(
-        tensorstore::span<const tensorstore::Index>(shape_vec));
-    auto status = tensorstore::Copy(sub, dest);
+    auto dest = tensorstore::AllocateArray<double>(shape_vec);
+    auto status =
+        tensorstore::Read(tensorstore::Cast(sub, tensorstore::dtype_v<double>), dest)
+            .result();
     if (!status.ok()) return WZ_ERR_READ;
     memcpy(out, dest.data(), static_cast<size_t>(count) * sizeof(double));
   } else {
-    auto dest = tensorstore::AllocateArray<float>(
-        tensorstore::span<const tensorstore::Index>(shape_vec));
-    auto status = tensorstore::Copy(sub, dest);
+    auto dest = tensorstore::AllocateArray<float>(shape_vec);
+    auto status =
+        tensorstore::Read(tensorstore::Cast(sub, tensorstore::dtype_v<float>), dest)
+            .result();
     if (!status.ok()) return WZ_ERR_READ;
     memcpy(out, dest.data(), static_cast<size_t>(count) * sizeof(float));
   }
@@ -276,7 +288,8 @@ class ZarrBridge : public godot::RefCounted {
 
  public:
   int64_t open_store(const godot::String &group_path) {
-    return wz_open(std::string(group_path.utf8().get_data()));
+    std::string path(group_path.utf8().get_data());
+    return wz_open(path.c_str());
   }
   void close_store(int64_t handle) { wz_close(handle); }
   godot::String schema_json(int64_t handle) {
@@ -298,7 +311,8 @@ extern "C" {
 #define GDEXP __attribute__((visibility("default")))
 #endif
 
-GDEXP godot::GDExtensionBool GDExtensionInit(
+// Entry symbol must match zarr_bridge.gdextension (entry_symbol).
+GDEXP godot::GDExtensionBool weathervis_zarr_init(
     GDExtensionInterfaceGetProcAddress p_get_proc_address, GDExtensionClassLibraryPtr p_library,
     GDExtensionInitialization *r_initialization) {
   godot::GDExtensionBinding::InitObject init_obj(p_get_proc_address, p_library, r_initialization);

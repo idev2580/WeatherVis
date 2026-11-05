@@ -9,6 +9,7 @@ export_presets.cfg.bak
 # Build outputs of the native GDExtension (built locally per platform)
 native/build/
 native/bin/
+native/thirdparty/
 *.os
 *.osproj.user
 
