@@ -37,6 +37,7 @@ public partial class Main : Control
 
         _listPanel.Bind(_state);
         _loadPanel.Bind(_state);
+        _loadPanel.ReaderFactory = _listPanel.ReaderFactory;
         _selectorPanel.Bind(_state);
         _splitController.Bind(_state);
         _vizPanel.Bind(_state);
