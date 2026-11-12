@@ -129,6 +129,20 @@ Sphere에서 왼쪽 드래그로 모든 셀을 함께 회전하고, 휠로 확�
 WB2 샘플의 `temperature`는 2스텝만 포함되므로 나머지 시간의 회색 결측 표시는 정상이다.
 Forecast/Ensemble 예제는 `mini_forecast.zarr`, `mini_ensemble.zarr`이며 Import에서 시간 컨벤션과 앙상블 차원을 지정한다.
 
+## 전체 해상도 데이터 받기 (1440x721, 48시간분)
+
+앱 빌드·실행과 무관한 데이터 준비 절차다. 의존성은 앱 구현용이 아니므로
+[ALLOWED_LIBRARIES.md](ALLOWED_LIBRARIES.md) 대상이 아니며,
+[data/scripts/requirements-data.txt](data/scripts/requirements-data.txt)로 관리한다.
+
+```sh
+./setup_venv.sh
+.venv/bin/python data/scripts/download_wb2_48h.py
+```
+
+기본 `2m_temperature` 8스텝이 `data/samples/wb2_era5_1440x721_48h.zarr`(zarr v2)에 저장된다.
+다른 시간·변수는 `--hours`, `--start`, `--variables`로 지정한다.
+
 ## Release 및 문제 해결
 
 Release 네이티브 빌드는 별도 디렉터리를 쓴다.
