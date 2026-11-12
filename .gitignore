@@ -16,10 +16,16 @@ native/thirdparty/
 # Runtime data cache (see scripts/Core/CacheStore.cs)
 data/cache/
 
+# Sample/fixture data: already-tracked fixtures stay tracked,
+# newly downloaded files (e.g. wb2_era5_1440x721_48h.zarr) are ignored
+data/samples/
+
 # OS / editor noise
 .DS_Store
 Thumbs.db
 *~
-.vscode/*
-!.vscode/extensions.json
+.vscode/
 .idea/
+
+# Python venv (reproduce with ./setup_venv.sh)
+.venv/

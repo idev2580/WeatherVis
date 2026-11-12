@@ -1,0 +1,6 @@
+# data/scripts 실행용 (download_wb2_48h.py, tools/make_fixtures.py)
+xarray
+zarr
+gcsfs
+fsspec
+numpy
