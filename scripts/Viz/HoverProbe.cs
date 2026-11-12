@@ -42,11 +42,17 @@ public static class HoverProbe
     /// </summary>
     public static bool TryProbe(EarthProjectionMode mode, double u, double v,
         double aspect, GridGeometry g, float[] grid,
-        out double latDeg, out double lonDeg, out float value)
+        out double latDeg, out double lonDeg, out float value,
+        double sphereYaw = 0, double spherePitch = 0, double sphereDistance = EarthProjection.SphereCamDist)
     {
         value = float.NaN;
-        if (!EarthProjection.TryInverse(mode, u, v, aspect, out latDeg, out lonDeg))
-            return false;
+        latDeg = lonDeg = double.NaN;
+        bool hit = mode == EarthProjectionMode.Sphere
+            ? u >= 0 && u <= 1 && v >= 0 && v <= 1 &&
+              EarthProjection.SphereInverse(u * 2 - 1, v * 2 - 1, aspect,
+                  out latDeg, out lonDeg, sphereYaw, spherePitch, sphereDistance)
+            : EarthProjection.TryInverse(mode, u, v, aspect, out latDeg, out lonDeg);
+        if (!hit) return false;
         if (!EarthProjection.TryGridIndex(latDeg, lonDeg,
                 g.LatFirst, g.LatInvStep, g.H, g.LonFirst, g.LonInvStep, g.W,
                 out int la, out int lo))

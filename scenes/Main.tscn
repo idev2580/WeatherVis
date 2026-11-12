@@ -1,4 +1,4 @@
-[gd_scene load_steps=8 format=3]
+[gd_scene load_steps=9 format=3]
 
 [ext_resource type="Script" path="res://scripts/Main.cs" id="1_main"]
 [ext_resource type="PackedScene" path="res://scenes/TopBar.tscn" id="2_top"]
@@ -7,6 +7,8 @@
 [ext_resource type="PackedScene" path="res://scenes/DataSelectorPanel.tscn" id="5_sel"]
 [ext_resource type="PackedScene" path="res://scenes/ScreenSplitController.tscn" id="6_split"]
 [ext_resource type="PackedScene" path="res://scenes/VisualizationPanel.tscn" id="7_viz"]
+
+[ext_resource type="PackedScene" path="res://scenes/SidebarSection.tscn" id="8_section"]
 
 [node name="Main" type="Control"]
 layout_mode = 3
@@ -33,34 +35,45 @@ layout_mode = 2
 size_flags_vertical = 3
 
 [node name="LeftPanel" type="VBoxContainer" parent="Layout/MainView"]
-custom_minimum_size = Vector2(340, 0)
+custom_minimum_size = Vector2(420, 0)
 layout_mode = 2
 
 [node name="LeftScroll" type="ScrollContainer" parent="Layout/MainView/LeftPanel"]
 layout_mode = 2
 size_flags_vertical = 3
+horizontal_scroll_mode = 0
 
 [node name="LeftContent" type="VBoxContainer" parent="Layout/MainView/LeftPanel/LeftScroll"]
 layout_mode = 2
 size_flags_horizontal = 3
+theme_override_constants/separation = 14
 
-[node name="DatasetList" parent="Layout/MainView/LeftPanel/LeftScroll/LeftContent" instance=ExtResource("3_list")]
+[node name="ImportSection" parent="Layout/MainView/LeftPanel/LeftScroll/LeftContent" instance=ExtResource("8_section")]
 layout_mode = 2
 
-[node name="DatasetLoad" parent="Layout/MainView/LeftPanel/LeftScroll/LeftContent" instance=ExtResource("4_load")]
+[node name="DatasetList" parent="Layout/MainView/LeftPanel/LeftScroll/LeftContent/ImportSection/Padding/Content" instance=ExtResource("3_list")]
+layout_mode = 2
+
+[node name="LoadSection" parent="Layout/MainView/LeftPanel/LeftScroll/LeftContent" instance=ExtResource("8_section")]
+layout_mode = 2
+
+[node name="DatasetLoad" parent="Layout/MainView/LeftPanel/LeftScroll/LeftContent/LoadSection/Padding/Content" instance=ExtResource("4_load")]
 layout_mode = 2
 
 [node name="VisualizationConfigurationPanel" type="VBoxContainer" parent="Layout/MainView/LeftPanel/LeftScroll/LeftContent"]
 layout_mode = 2
+theme_override_constants/separation = 14
 
-[node name="ConfigHeader" type="Label" parent="Layout/MainView/LeftPanel/LeftScroll/LeftContent/VisualizationConfigurationPanel"]
-layout_mode = 2
-text = "Configuration"
-
-[node name="ScreenSplit" parent="Layout/MainView/LeftPanel/LeftScroll/LeftContent/VisualizationConfigurationPanel" instance=ExtResource("6_split")]
+[node name="SplitSection" parent="Layout/MainView/LeftPanel/LeftScroll/LeftContent/VisualizationConfigurationPanel" instance=ExtResource("8_section")]
 layout_mode = 2
 
-[node name="DataSelector" parent="Layout/MainView/LeftPanel/LeftScroll/LeftContent/VisualizationConfigurationPanel" instance=ExtResource("5_sel")]
+[node name="ScreenSplit" parent="Layout/MainView/LeftPanel/LeftScroll/LeftContent/VisualizationConfigurationPanel/SplitSection/Padding/Content" instance=ExtResource("6_split")]
+layout_mode = 2
+
+[node name="SelectorSection" parent="Layout/MainView/LeftPanel/LeftScroll/LeftContent/VisualizationConfigurationPanel" instance=ExtResource("8_section")]
+layout_mode = 2
+
+[node name="DataSelector" parent="Layout/MainView/LeftPanel/LeftScroll/LeftContent/VisualizationConfigurationPanel/SelectorSection/Padding/Content" instance=ExtResource("5_sel")]
 layout_mode = 2
 
 [node name="RightPanel" type="VBoxContainer" parent="Layout/MainView"]

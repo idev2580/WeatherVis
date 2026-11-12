@@ -52,6 +52,7 @@ public partial class DataSelectorPanel : VBoxContainer
 
     private AppState? _appState;
     private bool _rebuilding;
+    private bool _refreshQueued;
 
     private VBoxContainer _cellList = null!;
     private Label _statusLabel = null!;
@@ -84,7 +85,12 @@ public partial class DataSelectorPanel : VBoxContainer
         RefreshAll();
     }
 
-    private void OnListsChanged(object? sender, EventArgs e) => RefreshAll();
+    private void OnListsChanged(object? sender, EventArgs e)
+    {
+        if (_refreshQueued) return;
+        _refreshQueued = true;
+        Callable.From(() => { _refreshQueued = false; RefreshAll(); }).CallDeferred();
+    }
 
     private void OnSelectedCellChanged(object? sender, EventArgs e)
     {
@@ -98,7 +104,10 @@ public partial class DataSelectorPanel : VBoxContainer
     {
         if (_cellList is null) return; // _Ready has not run yet.
         foreach (var row in _rows)
+        {
+            _cellList.RemoveChild(row.Root);
             row.Root.QueueFree();
+        }
         _rows.Clear();
 
         var state = _appState;
@@ -118,7 +127,7 @@ public partial class DataSelectorPanel : VBoxContainer
         {
             _rebuilding = false;
         }
-        PushCellSelection(FindRow(state.SelectedCell));
+        _statusLabel.Text = "Select a channel for each cell.";
     }
 
     private CellRow BuildRow(AppState state, int cell)
@@ -133,14 +142,14 @@ public partial class DataSelectorPanel : VBoxContainer
         row.Header.Text = HeaderText(cell, sel);
         row.Header.Pressed += () => state.SelectCell(cell);
 
-        row.Dataset = row.Root.GetNode<OptionButton>("Box/DatasetRow/DatasetOption");
-        row.Level = row.Root.GetNode<OptionButton>("Box/LevelRow/LevelOption");
-        row.Var = row.Root.GetNode<OptionButton>("Box/VarRow/VarOption");
-        row.Derived = row.Root.GetNode<OptionButton>("Box/DerivedRow/DerivedOption");
+        row.Dataset = row.Root.GetNode<OptionButton>("Box/Fields/DatasetRow/DatasetOption");
+        row.Level = row.Root.GetNode<OptionButton>("Box/Fields/LevelRow/LevelOption");
+        row.Var = row.Root.GetNode<OptionButton>("Box/Fields/VarRow/VarOption");
+        row.Derived = row.Root.GetNode<OptionButton>("Box/Fields/DerivedRow/DerivedOption");
 
         RebuildDataset(state, row, sel.DatasetId);
-        RebuildLevel(state, row, sel.DatasetId, sel.LevelIndex);
         RebuildVar(state, row, sel.DatasetId, sel.VarName);
+        RebuildLevel(state, row, sel.DatasetId, sel.LevelIndex);
         RebuildDerived(state, row, sel.DatasetId, sel);
 
         int captured = cell;
@@ -157,7 +166,7 @@ public partial class DataSelectorPanel : VBoxContainer
         _rows.FirstOrDefault(r => r.Cell == cell);
 
     private static string HeaderText(int cell, ChannelSelection sel) =>
-        $"Cell {cell + 1}: {sel.VarName}";
+        $"Cell {cell + 1}";
 
     private void ApplyHighlight(CellRow row, bool selected)
     {
@@ -177,8 +186,8 @@ public partial class DataSelectorPanel : VBoxContainer
         try
         {
             string id = CurrentDatasetId(row);
-            RebuildLevel(state, row, id, null);
             RebuildVar(state, row, id, null);
+            RebuildLevel(state, row, id, null);
             RebuildDerived(state, row, id, null);
         }
         finally
@@ -194,19 +203,7 @@ public partial class DataSelectorPanel : VBoxContainer
         var state = _appState;
         var row = FindRow(cell);
         if (state is null || row is null) return;
-        // Keep level consistent with the variable: unleveled variables force
-        // NoLevel, leveled variables force a real level.
-        string? var = CurrentVarName(row);
-        string id = CurrentDatasetId(row);
-        if (var is not null)
-        {
-            bool leveled = VarHasLevel(state, id, var);
-            int cur = CurrentLevelIndex(row);
-            if (!leveled && cur != ChannelSelection.NoLevel)
-                SelectLevel(row, ChannelSelection.NoLevel);
-            else if (leveled && cur == ChannelSelection.NoLevel)
-                SelectLevel(row, FirstLevelIndex(row));
-        }
+        RebuildLevel(state, row, CurrentDatasetId(row), CurrentLevelIndex(row));
         PushCellSelection(row);
     }
 
@@ -268,7 +265,7 @@ public partial class DataSelectorPanel : VBoxContainer
     {
         row.Level.Clear();
         int selected = 0;
-        var items = ChannelOptions.BuildLevelItems(state, datasetId);
+        var items = ChannelOptions.BuildLevelItems(state, datasetId, CurrentVarName(row));
         for (int i = 0; i < items.Count; i++)
         {
             row.Level.AddItem(items[i].Label);
@@ -276,6 +273,7 @@ public partial class DataSelectorPanel : VBoxContainer
             if (items[i].Index == keepIndex) selected = i;
         }
         row.Level.Selected = items.Count == 0 ? -1 : selected;
+        row.Level.Disabled = items.Count == 1 && items[0].Index == ChannelSelection.NoLevel;
     }
 
     private static void RebuildVar(AppState state, CellRow row, string datasetId, string? keepName)
@@ -306,31 +304,4 @@ public partial class DataSelectorPanel : VBoxContainer
         row.Derived.Selected = row.DerivedItems.Count == 0 ? -1 : selected;
     }
 
-    private static void SelectLevel(CellRow row, int index)
-    {
-        for (int i = 0; i < row.Level.ItemCount; i++)
-            if ((int)row.Level.GetItemMetadata(i) == index)
-            {
-                row.Level.Selected = i;
-                return;
-            }
-    }
-
-    private static int FirstLevelIndex(CellRow row) =>
-        row.Level.ItemCount == 0
-            ? ChannelSelection.NoLevel
-            : (int)row.Level.GetItemMetadata(0);
-
-    private static bool VarHasLevel(AppState state, string datasetId, string var)
-    {
-        if (datasetId == ChannelSelection.GroundTruthId)
-            return state.Registry.GroundTruths.Any(gt =>
-                gt.Variables.Any(v => v.Name == var &&
-                    v.DimNames.Any(d =>
-                        DimNames.Normalize(d) == StandardDim.Level)));
-        var ds = state.Registry.Datasets.FirstOrDefault(d => d.Id == datasetId);
-        var info = ds?.Variables.FirstOrDefault(v => v.Name == var);
-        return info?.DimNames.Any(d =>
-            DimNames.Normalize(d) == StandardDim.Level) ?? false;
-    }
 }

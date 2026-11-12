@@ -26,6 +26,7 @@ public partial class HelpDialog : AcceptDialog
         "[b]Map[/b]\n" +
         "- Projection is shared by all cells (Configuration panel): " +
         "Sphere | Equiangular | Mercator | Robinson | Mollweide.\n" +
+        "- Sphere: drag with left mouse to rotate all cells, scroll to zoom, double-click to reset.\n" +
         "- Hover a cell to read lat/lon and the grid value (same math as the shader).\n" +
         "- Gray cells mean missing data (NaN). The colorbar shows the value range.\n\n" +
         "[b]Cache[/b]\n" +

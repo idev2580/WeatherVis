@@ -30,8 +30,17 @@ public partial class DatasetListPanel : VBoxContainer
     /// <summary>Shares one <see cref="AppState"/> (Plan 4). Unbound panels keep local state.</summary>
     public void Bind(AppState state)
     {
+        if (_appState is not null) _appState.DatasetsChanged -= OnRegistryChanged;
         _appState = state;
+        _appState.DatasetsChanged += OnRegistryChanged;
         Refresh();
+    }
+
+    private void OnRegistryChanged(object? sender, EventArgs e) => Refresh();
+
+    public override void _ExitTree()
+    {
+        if (_appState is not null) _appState.DatasetsChanged -= OnRegistryChanged;
     }
 
     public override void _Ready()

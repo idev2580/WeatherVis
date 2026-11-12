@@ -32,6 +32,14 @@
   내용: time 6스텝(0..30), 2m_temperature 6스텝, temperature 2스텝, 좌표 포함.
   출처: `gs://weatherbench2/datasets/era5/1959-2023_01_10-6h-64x32_equiangular_conservative.zarr`.
 
+- A-10 (2026-11-12, 사용자 답변): 구면 카메라는 기본적으로 모든 셀을 함께 조작한다.
+  질문에서 제안한 왼쪽 드래그 회전, 휠 확대·축소, 더블클릭 초기화를 적용한다.
+- A-11 (2026-11-12, 사용자 요청): Cell별 설정 제목은 설정 블록의 상단 대신 왼쪽에 둔다.
+  Data Import, Data Load, Screen Split, Data Selector는 시각적으로 분리된 영역으로 표시한다.
+
+- A-12 (2026-11-12, 사용자 요청): 구면 렌더링 뷰는 1:1로 제한하지 않고
+  셀의 가용 렌더 영역 전체를 사용한다. 셀의 실제 가로세로 비율로 투영한다.
+
 ## 실측 사실 (WB2 ERA5 64x32, 2026-11-03 확인)
 
 - F-1: zarr **v2**이다 (`.zgroup` 존재, `zarr.json` 없음, 통합 `.zmetadata` 있음).

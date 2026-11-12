@@ -14,6 +14,7 @@ layout_mode = 2
 [node name="ChannelLabel" type="Label" parent="VBox"]
 layout_mode = 2
 text = "—"
+clip_text = true
 
 [node name="Aspect" type="AspectRatioContainer" parent="VBox"]
 layout_mode = 2
@@ -31,6 +32,7 @@ color = Color(0.09, 0.11, 0.14, 1)
 
 [node name="HoverLabel" type="Label" parent="VBox"]
 layout_mode = 2
+clip_text = true
 text = ""
 
 [node name="ColorbarRow" type="HBoxContainer" parent="VBox"]

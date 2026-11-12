@@ -43,7 +43,7 @@ scenes/*.tscn ──signal──▶ scripts/*.cs (AppState, DatasetRegistry, Loa
 - 디렉토리: `scenes/`, `scripts/Core/`, `scripts/UI/`, `scripts/Viz/`, `shaders/`, `native/`, `tests/`, `data/samples/`, `agents-logs/`.
 - 검증: `godot --headless --import` 성공, `dotnet build` 성공. (현재 환경: `godot` 미설치, `dotnet 10.0.401` 확인 — Godot 4.7 .NET 설치가 선행 조건)
 
-### Plan 1. Zarr 브리지 (GDExtension + TensorStore) — [x] 완료 (2026-11-03, C# 검증됨. 네이티브 컴파일 스파이크는 개발機에서 필요. 로그: `agents-logs/20261103-18:30-plan-1-zarr-bridge-spike-pending-1.md`)
+### Plan 1. Zarr 브리지 (GDExtension + TensorStore) — [x] 완료 (2026-11-03, C# 검증됨. 네이티브 컴파일 및 실행은 Plan 8에서 검증 완료. 로그: `agents-logs/20261103-18:30-plan-1-zarr-bridge-spike-pending-1.md`)
 
 - 파일: `native/SConstruct`, `native/src/zarr_bridge.h/.cpp`, `native/zarr_bridge.gdextension`, `scripts/Core/ZarrBridge.cs`, `scripts/Core/ZarrSchema.cs`.
 - 기능:
@@ -123,6 +123,26 @@ scenes/*.tscn ──signal──▶ scripts/*.cs (AppState, DatasetRegistry, Loa
 - 파일: `scenes/SettingsDialog.tscn`, `scenes/HelpDialog.tscn`, `scripts/UI/SettingsDialog.cs`, `scripts/UI/HelpDialog.cs`, `scripts/Core/CacheStore.cs`, `tests/` 확장(§23~28: Import 판별, GT 중복, Load 허용, 파생값 단위테스트, 캐시).
 - 기능: Settings(캐시 경로·캐시 지우기·최근접 고정 표시), Help(조작법). 회귀는 기존 `RegressionChecks` 하네스(`dotnet run`) 확장으로 수행.
 - 검증: 전체 SPEC 체크리스트(§Success Criteria) 대응 시나리오를 엔진 스모크로 1회 + 회귀 156개 전부 통과.
+
+### Plan 8. 네이티브 통합 빌드 및 플랫폼별 실행 문서 — [x] 완료 (2026-11-12, macOS arm64 네이티브·GPU 실행 및 회귀 159/159. 로그: `agents-logs/20261112-16:59-plan-8-native-build-platforms-1.md`)
+
+- TensorStore와 godot-cpp의 재현 가능한 빌드를 구성하고 현재 macOS arm64에서 GDExtension을 컴파일한다.
+- 실제 Zarr 샘플의 네이티브 읽기, C# 회귀, Godot 통합 실행을 검증하고 발견한 빌드/연동 오류를 수정한다.
+- `README.md`에 Windows/macOS/Linux별 준비, 빌드, 실행, 검증 절차와 실제 검증 범위를 기록한다.
+- 실행 이력은 `agents-logs/`에 기록한다.
+
+### Plan 9. 분할·구면 카메라·레벨 선택 및 사이드바 수정 — [x] 완료 (2026-11-12, 회귀 165/165·네이티브/UI 스모크·GPU 및 실제 마우스 입력 검증)
+
+- [x] Rows/Columns 입력 및 실제 셀 배치, 입력 도중 재생성 문제 수정.
+- [x] 모든 셀에 동기화되는 구면 회전·줌·초기화와 동일한 호버 좌표 계산 구현.
+- [x] 변수별 Level/NoLevel 옵션과 기본값·검증·GT 해석 일치.
+- [x] Cell별 설정의 제목을 왼쪽에 배치하고 사이드바 4개 작업 영역을 구분.
+- [x] 코어 회귀와 Godot 입력/레이아웃/GPU 실행 검증.
+
+### Plan 10. 구면 뷰를 셀 전체 영역으로 확장 — [x] 완료 (2026-11-12, 가로/세로 셀의 전체 뷰·aspect 검증, headless·GPU 스모크 통과)
+
+- 구면의 1:1 뷰 제한을 해제하고 셀의 실제 가로세로 비율을 사용한다.
+- 가로·세로로 긴 셀에서 뷰 크기와 셰이더 aspect를 검증한다.
 
 ## Validation Plan
 

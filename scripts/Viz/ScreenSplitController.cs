@@ -72,8 +72,8 @@ public partial class ScreenSplitController : VBoxContainer
         _refreshing = true;
         try
         {
-            _rowsSpin.Value = _state.SplitRows;
-            _colsSpin.Value = _state.SplitCols;
+            _rowsSpin.SetValueNoSignal(_state.SplitRows);
+            _colsSpin.SetValueNoSignal(_state.SplitCols);
             for (int i = 0; i < _projectionOption.ItemCount; i++)
             {
                 if ((int)_projectionOption.GetItemMetadata(i) == (int)_state.Projection)
