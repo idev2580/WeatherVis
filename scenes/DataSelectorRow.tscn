@@ -2,57 +2,68 @@
 
 [node name="CellSelector" type="PanelContainer"]
 
-[node name="Box" type="VBoxContainer" parent="."]
+[node name="Box" type="HBoxContainer" parent="."]
 layout_mode = 2
 
 [node name="Header" type="Button" parent="Box"]
 layout_mode = 2
 text = "Cell"
+custom_minimum_size = Vector2(58, 0)
+size_flags_vertical = 3
 
-[node name="DatasetRow" type="HBoxContainer" parent="Box"]
+
+[node name="Fields" type="VBoxContainer" parent="Box"]
+layout_mode = 2
+size_flags_horizontal = 3
+
+[node name="DatasetRow" type="HBoxContainer" parent="Box/Fields"]
 layout_mode = 2
 
-[node name="DatasetLabel" type="Label" parent="Box/DatasetRow"]
+[node name="DatasetLabel" type="Label" parent="Box/Fields/DatasetRow"]
 custom_minimum_size = Vector2(64, 0)
 layout_mode = 2
 text = "Dataset"
 
-[node name="DatasetOption" type="OptionButton" parent="Box/DatasetRow"]
+[node name="DatasetOption" type="OptionButton" parent="Box/Fields/DatasetRow"]
 layout_mode = 2
 size_flags_horizontal = 3
+clip_text = true
 
-[node name="LevelRow" type="HBoxContainer" parent="Box"]
+[node name="LevelRow" type="HBoxContainer" parent="Box/Fields"]
 layout_mode = 2
 
-[node name="LevelLabel" type="Label" parent="Box/LevelRow"]
+[node name="LevelLabel" type="Label" parent="Box/Fields/LevelRow"]
 custom_minimum_size = Vector2(64, 0)
 layout_mode = 2
 text = "Level"
 
-[node name="LevelOption" type="OptionButton" parent="Box/LevelRow"]
+[node name="LevelOption" type="OptionButton" parent="Box/Fields/LevelRow"]
 layout_mode = 2
 size_flags_horizontal = 3
+clip_text = true
 
-[node name="VarRow" type="HBoxContainer" parent="Box"]
+[node name="VarRow" type="HBoxContainer" parent="Box/Fields"]
 layout_mode = 2
 
-[node name="VarLabel" type="Label" parent="Box/VarRow"]
+[node name="VarLabel" type="Label" parent="Box/Fields/VarRow"]
 custom_minimum_size = Vector2(64, 0)
 layout_mode = 2
 text = "Variable"
 
-[node name="VarOption" type="OptionButton" parent="Box/VarRow"]
+[node name="VarOption" type="OptionButton" parent="Box/Fields/VarRow"]
 layout_mode = 2
 size_flags_horizontal = 3
+clip_text = true
 
-[node name="DerivedRow" type="HBoxContainer" parent="Box"]
+[node name="DerivedRow" type="HBoxContainer" parent="Box/Fields"]
 layout_mode = 2
 
-[node name="DerivedLabel" type="Label" parent="Box/DerivedRow"]
+[node name="DerivedLabel" type="Label" parent="Box/Fields/DerivedRow"]
 custom_minimum_size = Vector2(64, 0)
 layout_mode = 2
 text = "Derived"
 
-[node name="DerivedOption" type="OptionButton" parent="Box/DerivedRow"]
+[node name="DerivedOption" type="OptionButton" parent="Box/Fields/DerivedRow"]
 layout_mode = 2
 size_flags_horizontal = 3
+clip_text = true

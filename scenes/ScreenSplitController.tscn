@@ -7,7 +7,9 @@ script = ExtResource("1_split")
 
 [node name="HeaderLabel" type="Label" parent="."]
 layout_mode = 2
-text = "Screen Split"
+theme_override_font_sizes/font_size = 18
+theme_override_colors/font_color = Color(0.72, 0.83, 1, 1)
+text = "03  Screen Split"
 
 [node name="RowsRow" type="HBoxContainer" parent="."]
 layout_mode = 2
@@ -23,6 +25,7 @@ size_flags_horizontal = 3
 min_value = 1.0
 max_value = 4.0
 step = 1.0
+update_on_text_changed = true
 value = 1.0
 
 [node name="ColsRow" type="HBoxContainer" parent="."]
@@ -39,6 +42,7 @@ size_flags_horizontal = 3
 min_value = 1.0
 max_value = 4.0
 step = 1.0
+update_on_text_changed = true
 value = 1.0
 
 [node name="ProjectionRow" type="HBoxContainer" parent="."]

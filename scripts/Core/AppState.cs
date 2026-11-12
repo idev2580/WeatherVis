@@ -54,6 +54,29 @@ public sealed class AppState
     public EarthProjectionMode Projection { get; private set; } =
         EarthProjectionMode.Equiangular;
 
+    public double SphereYaw { get; private set; }
+    public double SpherePitch { get; private set; }
+    public double SphereDistance { get; private set; } = EarthProjection.SphereCamDist;
+    public event EventHandler? SphereCameraChanged;
+
+    public void SetSphereCamera(double yaw, double pitch, double distance)
+    {
+        if (!double.IsFinite(yaw) || !double.IsFinite(pitch) || !double.IsFinite(distance))
+            throw new ArgumentOutOfRangeException(nameof(yaw));
+        SphereYaw = ((yaw % 360) + 360) % 360;
+        SpherePitch = Math.Clamp(pitch, -85, 85);
+        SphereDistance = Math.Clamp(distance, 1.25, 6);
+        SphereCameraChanged?.Invoke(this, EventArgs.Empty);
+    }
+
+    public void OrbitSphere(double yawDelta, double pitchDelta) =>
+        SetSphereCamera(SphereYaw + yawDelta, SpherePitch + pitchDelta, SphereDistance);
+
+    public void ZoomSphere(double factor) =>
+        SetSphereCamera(SphereYaw, SpherePitch, SphereDistance * factor);
+
+    public void ResetSphereCamera() => SetSphereCamera(0, 0, EarthProjection.SphereCamDist);
+
     /// <summary>Display units for valid times (e.g. "hours since 1959-01-01").</summary>
     public string TimeUnit { get; private set; } = string.Empty;
 
@@ -180,8 +203,11 @@ public sealed class AppState
         Cache.Clear();
         using var reader = readerFactory();
         foreach (var plan in outcome.Plans)
+        {
+            reader.Open(plan.Dataset.Path);
             foreach (var variable in plan.Dataset.Variables)
                 Cache.LoadDataset(plan.Dataset, plan, variable.Name, reader);
+        }
         // Cells first: LoadChanged/Playback.Changed subscribers (visualization
         // cells, selector rows) must see a valid per-cell rule when the load
         // and playback events fire below.

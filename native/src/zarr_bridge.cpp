@@ -1,9 +1,7 @@
 // Zarr GDExtension bridge: TensorStore-backed reads of WeatherBench2 stores.
 //
 // Build contract: see ../SConstruct and ../README.md. Requires godot-cpp
-// (4.7) and TensorStore headers/libs at build time. This file has NOT yet
-// been compile-verified (no godot-cpp/TensorStore in this environment) —
-// the Plan 1 spike on a dev machine must build it before native work continues.
+// (4.7) and TensorStore headers/libs at build time.
 
 #include "zarr_bridge.h"
 
@@ -233,26 +231,30 @@ int ReadSlab(int64_t handle, const char *var, const int64_t *origin, const int64
 
   tensorstore::TensorStore<> sub = store;
   for (int i = 0; i < rank; ++i) {
-    sub = sub | tensorstore::Dims(i).ClosedInterval(origin[i], origin[i] + shape[i] - 1);
+    auto sliced = sub | tensorstore::Dims(i)
+        .ClosedInterval(origin[i], origin[i] + shape[i] - 1).TranslateTo(0);
+    if (!sliced.ok()) return WZ_ERR_BOUNDS;
+    sub = std::move(sliced).value();
   }
   // TensorStore -> in-memory Array reads go through Read (Copy is
   // TensorStore -> TensorStore). Cast normalizes the stored dtype
   // (e.g. int64 coords) to the requested buffer type; Read accepts the
-  // Result-wrapped source directly.
+  // Result-wrapped source directly. UnownedToShared retains no ownership;
+  // the caller keeps the pinned buffer alive until result() completes.
   if (as_double) {
-    auto dest = tensorstore::AllocateArray<double>(shape_vec);
+    tensorstore::Array<double> dest(static_cast<double *>(out), shape_vec);
     auto status =
-        tensorstore::Read(tensorstore::Cast(sub, tensorstore::dtype_v<double>), dest)
+        tensorstore::Read(tensorstore::Cast(sub, tensorstore::dtype_v<double>),
+                          tensorstore::UnownedToShared(dest))
             .result();
     if (!status.ok()) return WZ_ERR_READ;
-    memcpy(out, dest.data(), static_cast<size_t>(count) * sizeof(double));
   } else {
-    auto dest = tensorstore::AllocateArray<float>(shape_vec);
+    tensorstore::Array<float> dest(static_cast<float *>(out), shape_vec);
     auto status =
-        tensorstore::Read(tensorstore::Cast(sub, tensorstore::dtype_v<float>), dest)
+        tensorstore::Read(tensorstore::Cast(sub, tensorstore::dtype_v<float>),
+                          tensorstore::UnownedToShared(dest))
             .result();
     if (!status.ok()) return WZ_ERR_READ;
-    memcpy(out, dest.data(), static_cast<size_t>(count) * sizeof(float));
   }
   return WZ_OK;
 }
@@ -312,7 +314,7 @@ extern "C" {
 #endif
 
 // Entry symbol must match zarr_bridge.gdextension (entry_symbol).
-GDEXP godot::GDExtensionBool weathervis_zarr_init(
+GDEXP GDExtensionBool weathervis_zarr_init(
     GDExtensionInterfaceGetProcAddress p_get_proc_address, GDExtensionClassLibraryPtr p_library,
     GDExtensionInitialization *r_initialization) {
   godot::GDExtensionBinding::InitObject init_obj(p_get_proc_address, p_library, r_initialization);

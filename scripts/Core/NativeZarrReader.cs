@@ -88,7 +88,7 @@ public sealed class NativeZarrReader : IZarrReader
 #else
         const string target = "template_release";
 #endif
-        string arch = OS.GetName() == "macOS" ? "arm64" : "x86_64";
+        string arch = RuntimeInformation.ProcessArchitecture == Architecture.Arm64 ? "arm64" : "x86_64";
         string rel = Path.Combine("native", "build",
             OS.GetName() == "macOS" ? "macos" : OS.GetName() == "Windows" ? "windows" : "linux",
             arch, target, fileName);

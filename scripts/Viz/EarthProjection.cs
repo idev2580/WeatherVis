@@ -54,17 +54,17 @@ public static class EarthProjection
 
     public static readonly double Sqrt2 = Math.Sqrt(2.0);
 
-    /// <summary>Fixed sphere camera shared by the panel and <see cref="SphereInverse"/>.</summary>
+    /// <summary>Default sphere camera shared by the panel and <see cref="SphereInverse"/>.</summary>
     public const double SphereCamDist = 2.5;
 
-    /// <summary>Vertical field of view (degrees) of the fixed sphere camera.</summary>
+    /// <summary>Vertical field of view (degrees) of the default sphere camera.</summary>
     public const double SphereCamFovDeg = 50.0;
 
     /// <summary>Mercator half-height: y(+85deg). Same derivation in the shader.</summary>
     public static double MercatorYMax =>
         Math.Log(Math.Tan(Math.PI / 4.0 + ToRad(MercatorLatLimitDeg) / 2.0));
 
-    /// <summary>tan(fov/2) of the fixed sphere camera (sphere shader uniform).</summary>
+    /// <summary>tan(fov/2) of the default sphere camera (sphere shader uniform).</summary>
     public static double SphereTanHalfFov =>
         Math.Tan(ToRad(SphereCamFovDeg) / 2.0);
 
@@ -226,11 +226,12 @@ public static class EarthProjection
 
     /// <summary>
     /// Sphere inverse: NDC (x right, y down, both in [-1, 1]) through the
-    /// fixed panel camera → lat/lon. Same geometry the shader renders via
-    /// mesh local positions, so hover and pixels agree.
+    /// shared orbit camera → lat/lon. Rotation order matches the sphere shader
+    /// so hover and pixels agree after rotation and zoom.
     /// </summary>
     public static bool SphereInverse(double nx, double ny, double aspect,
-        out double latDeg, out double lonDeg)
+        out double latDeg, out double lonDeg,
+        double yaw = 0, double pitch = 0, double distance = SphereCamDist)
     {
         latDeg = double.NaN;
         lonDeg = double.NaN;
@@ -242,12 +243,21 @@ public static class EarthProjection
         dx *= inv; dy *= inv;
         double dz = -inv;
         // Ray origin (0,0,d), unit dir (dx,dy,dz), sphere radius 1.
-        double halfB = SphereCamDist * dz;
-        double disc = halfB * halfB - (SphereCamDist * SphereCamDist - 1.0);
+        double halfB = distance * dz;
+        double disc = halfB * halfB - (distance * distance - 1.0);
         if (disc < 0) return false;
         double t = -halfB - Math.Sqrt(disc);
         if (t < 0) return false;
-        double px = dx * t, py = dy * t, pz = SphereCamDist + dz * t;
+        double px = dx * t, py = dy * t, pz = distance + dz * t;
+        // Match earth_sphere.gdshader: tilt around X, then orbit around Y.
+        double cy = Math.Cos(ToRad(yaw)), sy = Math.Sin(ToRad(yaw));
+        double cp = Math.Cos(ToRad(pitch)), sp = Math.Sin(ToRad(pitch));
+        double y = cp * py + sp * pz;
+        double z = cp * pz - sp * py;
+        double x = cy * px + sy * z;
+        pz = cy * z - sy * px;
+        px = x;
+        py = y;
         double r = Math.Sqrt(px * px + py * py + pz * pz);
         if (r <= 0) return false;
         latDeg = ToDeg(Math.Asin(Math.Clamp(py / r, -1.0, 1.0)));
@@ -257,8 +267,8 @@ public static class EarthProjection
 
     /// <summary>
     /// Container aspect ratio (width / height) that renders the map
-    /// undistorted. Sphere fits any rect (the shader letterboxes with
-    /// background); 1.0 keeps grid cells square.
+    /// undistorted. Sphere has no fixed viewport ratio; its nominal 1.0 here
+    /// is unused by the UI, which takes the available cell size.
     /// </summary>
     public static double AspectRatio(EarthProjectionMode mode) => mode switch
     {

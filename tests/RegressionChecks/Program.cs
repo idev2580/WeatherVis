@@ -655,6 +655,55 @@ Check(Directory.Exists(tmpCs2) && appCache2.Derived.CacheDir == tmpCs2,
 Directory.Delete(tmpCs, recursive: true);
 Directory.Delete(tmpCs2, recursive: true);
 
+// Native readers require Open on the load reader, and switching stores per plan.
+var loadOpenState = new AppState();
+foreach (string fixture in new[] { "mini_gt", "mini_forecast", "mini_ensemble" })
+{
+    using var reader = new ZarrBridgeMock();
+    loadOpenState.Registry.Import(reader, root + "/" + fixture + ".zarr",
+        new ImportOptions(TimeConvention.InitTime, fixture == "mini_ensemble" ? "number" : null));
+}
+var openedPaths = new List<string>();
+loadOpenState.Load(() => new OpenRequiredReader(openedPaths), new LoadRequest(6, 12, 6));
+Check(openedPaths.SequenceEqual(loadOpenState.Registry.Datasets.Select(d => d.Path)),
+    "load opens each dataset on its own read session before reading");
+Check(loadOpenState.Playback.FrameCount > 0, "strict-reader load builds playback");
+
+var partialState = new AppState();
+WeatherDataset partialDataset;
+using (var partialReader = new TruncatedReader())
+    partialDataset = partialState.Registry.Import(partialReader, root + "/mini_gt.zarr",
+        new ImportOptions(TimeConvention.ValidTime));
+partialState.Load(() => new TruncatedReader(), new LoadRequest(0, 30, 0));
+float partialValue(int time) => partialState.Cache.GetValue(partialDataset.Id, "temperature",
+    new Dictionary<StandardDim, int> { [StandardDim.Time] = time });
+Check(float.IsFinite(partialValue(0)), "partial variable retains available time values");
+Check(float.IsNaN(partialValue(2)) && float.IsNaN(partialValue(5)),
+    "partial variable pads uncovered times with NaN");
+
+var surfaceLevels = ChannelOptions.BuildLevelItems(partialState, ChannelSelection.GroundTruthId, "2m_temperature");
+var pressureLevels = ChannelOptions.BuildLevelItems(partialState, ChannelSelection.GroundTruthId, "temperature");
+Check(surfaceLevels.Count == 1 && surfaceLevels[0].Index == ChannelSelection.NoLevel,
+    "surface variable offers NoLevel even beside pressure variables");
+Check(pressureLevels.Count == 2 && pressureLevels.All(l => l.Index >= 0),
+    "pressure variable offers its actual levels");
+Check(ChannelOptions.DefaultSelection(partialState) is { LevelIndex: ChannelSelection.NoLevel } initial &&
+    ChannelOptions.Validate(partialState, initial).Ok, "default surface channel is valid");
+var cameraState = new AppState();
+int cameraEvents = 0;
+cameraState.SphereCameraChanged += (_, _) => cameraEvents++;
+cameraState.SetSphereCamera(90, 30, 2.5);
+EarthProjection.SphereInverse(0, 0, 1, out double orbitLat, out double orbitLon,
+    cameraState.SphereYaw, cameraState.SpherePitch, cameraState.SphereDistance);
+Check(Math.Abs(orbitLat - 30) < 1e-8 && Math.Abs(orbitLon - 90) < 1e-8,
+    "sphere center tracks shared yaw and pitch");
+cameraState.SetSphereCamera(-450, 200, 0);
+Check(cameraState.SphereYaw == 270 && cameraState.SpherePitch == 85 && cameraState.SphereDistance == 1.25,
+    "sphere camera wraps longitude and clamps poles and zoom");
+cameraState.ResetSphereCamera();
+Check(cameraEvents == 3 && cameraState.SphereYaw == 0 && cameraState.SpherePitch == 0 &&
+    cameraState.SphereDistance == EarthProjection.SphereCamDist, "sphere camera reset broadcasts shared state");
+
 Console.WriteLine(failures == 0 ? "ALL PASS" : $"{failures} FAILURES");
 return failures;
 
@@ -722,5 +771,47 @@ sealed class TimeShiftReader(IZarrReader inner) : IZarrReader
             for (int i = 0; i < dst.Length; i++) dst[i] += 1000;
     }
 
+    public void Dispose() => inner.Dispose();
+}
+
+sealed class OpenRequiredReader(List<string> openedPaths) : IZarrReader
+{
+    private readonly ZarrBridgeMock inner = new();
+    private bool opened;
+    public ZarrStoreSchema Open(string path)
+    {
+        openedPaths.Add(path);
+        opened = true;
+        return inner.Open(path);
+    }
+    public void ReadF32(string name, long[] origin, long[] shape, float[] dst)
+    {
+        if (!opened) throw new InvalidOperationException("Open required before read.");
+        inner.ReadF32(name, origin, shape, dst);
+    }
+    public void ReadF64(string name, long[] origin, long[] shape, double[] dst)
+    {
+        if (!opened) throw new InvalidOperationException("Open required before read.");
+        inner.ReadF64(name, origin, shape, dst);
+    }
+    public void Dispose() => inner.Dispose();
+}
+
+sealed class TruncatedReader : IZarrReader
+{
+    private readonly ZarrBridgeMock inner = new();
+    public ZarrStoreSchema Open(string path)
+    {
+        var schema = inner.Open(path);
+        return schema with { Arrays = schema.Arrays.Select(a =>
+            a.Name == "temperature" ? a with { Shape = new long[] { 2, 2, 9, 16 } } : a).ToArray() };
+    }
+    public void ReadF32(string name, long[] origin, long[] shape, float[] dst)
+    {
+        if (name == "temperature" && origin[0] + shape[0] > 2)
+            throw new ArgumentOutOfRangeException(nameof(shape));
+        inner.ReadF32(name, origin, shape, dst);
+    }
+    public void ReadF64(string name, long[] origin, long[] shape, double[] dst) => inner.ReadF64(name, origin, shape, dst);
     public void Dispose() => inner.Dispose();
 }

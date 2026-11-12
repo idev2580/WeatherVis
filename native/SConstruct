@@ -1,97 +1,20 @@
-# SCons build for the weather_vis_zarr GDExtension.
-#
-# Prerequisites (dev machine):
-#   1. godot-cpp master (with extension_api-4.7.json), checked out at
-#      native/thirdparty/godot-cpp (or set GODOT_CPP_DIR), then built once:
-#        cd native/thirdparty/godot-cpp && scons platform=linux api_version=4.7 target=template_debug
-#   2. TensorStore built with CMake (the zarr driver is included); see
-#      https://google.github.io/tensorstore/ for instructions. Configure and
-#      build only the aggregate static target (tests excluded):
-#        cmake -S native/thirdparty/tensorstore -B native/thirdparty/tensorstore-build \
-#          -G Ninja -DCMAKE_BUILD_TYPE=Release
-#        cmake --build native/thirdparty/tensorstore-build --target tensorstore_tensorstore
-#      then export TENSORSTORE_INCLUDE=<src-dir> and
-#      TENSORSTORE_BUILD=<build-dir>. All static archives under the build dir
-#      are linked into the extension (--start-group), so the output is
-#      self-contained. Alternatively, a system install is used via
-#      TENSORSTORE_LIB (libtensorstore.so) when TENSORSTORE_BUILD is unset.
-#
-# Build examples (run from native/):
-#   scons platform=linux   arch=x86_64  target=template_debug api_version=4.7
-#   scons platform=linux   arch=x86_64  target=template_release api_version=4.7
-# Output: native/build/<platform>/<arch>/<target>/weather_vis_zarr.<ext>
-#
-# Naming: the .gdextension file expects the unprefixed name
-# (weather_vis_zarr.so), while C# NativeLibrary expects the lib-prefixed name
-# (libweather_vis_zarr.so). Both are provided; the latter is a symlink to the
-# former, so dlopen returns a single shared instance.
-
-import glob as pyglob
+# Compatibility entry point. CMake owns dependency/linker handling on all OSes.
 import os
+import subprocess
+import sys
 
-platform = ARGUMENTS.get("platform", "linux")
-arch = ARGUMENTS.get("arch", "x86_64")
-target = ARGUMENTS.get("target", "template_debug")
-# godot-cpp requires api_version; default to our engine version.
-ARGUMENTS.setdefault("api_version", "4.7")
-
-godot_cpp_dir = os.environ.get("GODOT_CPP_DIR", "thirdparty/godot-cpp")
-tensorstore_include = os.environ.get("TENSORSTORE_INCLUDE", "/usr/local/include")
-tensorstore_lib = os.environ.get("TENSORSTORE_LIB", "/usr/local/lib")
-tensorstore_build = os.environ.get("TENSORSTORE_BUILD", "")
-
-env = SConscript(os.path.join(godot_cpp_dir, "SConstruct"))
-
-env.Append(CPPPATH=["src", tensorstore_include])
-if tensorstore_build:
-    # Generated headers live under the build dir; third-party sources
-    # (abseil, ...) are fetched into <build>/_deps/*-src by CMake.
-    env.Append(CPPPATH=[tensorstore_build])
-    for dep_src in sorted(pyglob.glob(os.path.join(tensorstore_build, "_deps", "*-src"))):
-        env.Append(CPPPATH=[dep_src])
-
-if tensorstore_build:
-    # Link every static archive from the TensorStore build (PIC; the
-    # --start-group makes member order irrelevant). The extension is then
-    # self-contained: no TensorStore runtime to ship.
-    ts_archives = sorted(
-        pyglob.glob(os.path.join(tensorstore_build, "**", "lib*.a"), recursive=True))
-    if not ts_archives:
-        raise RuntimeError(
-            "No TensorStore archives under %s; build target "
-            "tensorstore_tensorstore first." % tensorstore_build)
-    env.Append(LINKFLAGS=["-Wl,--start-group"] + ts_archives + ["-Wl,--end-group"])
-    env.Append(LIBS=["ssl", "crypto", "pthread", "dl", "m"])
-else:
-    env.Append(LIBPATH=[tensorstore_lib])
-    env.Append(LIBS=["tensorstore"])
-    if platform == "linux":
-        # $$ escapes SCons variable expansion.
-        env.Append(LINKFLAGS=["-Wl,-rpath,'$$ORIGIN'", "-Wl,-rpath,%s" % tensorstore_lib])
-
-# C++20: required by TensorStore (godot-cpp itself needs C++17).
-env.Append(CXXFLAGS=["-std=c++20"])
-if platform == "windows":
-    env.Append(CXXFLAGS=["/std:c++20"])
-
-# The .gdextension paths carry no lib prefix.
-env["SHLIBPREFIX"] = ""
-
-out_dir = os.path.join("build", platform, arch, target)
-suffix = {"windows": ".dll", "macos": ".dylib"}.get(platform, ".so")
-lib = env.SharedLibrary(
-    os.path.join(out_dir, "weather_vis_zarr"),
-    Glob("src/*.cpp"),
-)
-targets = [lib]
-
-if platform in ("linux", "macos"):
-    # lib-prefixed alias for C# NativeLibrary (same inode => same handle).
-    alias = env.Command(
-        os.path.join(out_dir, "libweather_vis_zarr" + suffix),
-        lib,
-        "ln -sf weather_vis_zarr%s $TARGET" % suffix,
-    )
-    targets.append(alias)
-
-Default(targets)
+build_target = ARGUMENTS.get("target", "template_debug")
+if build_target not in ("template_debug", "template_release"):
+    raise RuntimeError("target must be template_debug or template_release")
+build_dir = os.path.abspath(os.path.join("build", "cmake-" + build_target))
+configure = ["cmake", "-S", ".", "-B", build_dir, "-G", "Ninja",
+             "-DCMAKE_BUILD_TYPE=Release", "-DGODOTCPP_TARGET=" + build_target,
+             "-DPython3_EXECUTABLE=" + sys.executable]
+for variable, option in (("GODOT_CPP_DIR", "GODOT_CPP_DIR"),
+                         ("TENSORSTORE_INCLUDE", "TENSORSTORE_SOURCE_DIR")):
+    if os.environ.get(variable):
+        configure.append("-D%s=%s" % (option, os.path.abspath(os.environ[variable])))
+subprocess.check_call(configure)
+subprocess.check_call(["cmake", "--build", build_dir, "--target", "weather_vis_zarr",
+                       "--parallel", str(GetOption("num_jobs"))])
+Default([])

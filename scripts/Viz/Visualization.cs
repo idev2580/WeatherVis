@@ -29,6 +29,7 @@ public partial class Visualization : PanelContainer
 
     private static readonly StyleBoxFlat SelectedStyle = new()
     {
+        BgColor = new Color(0.09f, 0.11f, 0.14f),
         BorderColor = new Color(0.35f, 0.65f, 1.0f),
         BorderWidthLeft = 3,
         BorderWidthRight = 3,
@@ -62,6 +63,7 @@ public partial class Visualization : PanelContainer
         _earth.Material = _mat;
         _earth.GuiInput += OnEarthGuiInput;
         _earth.Resized += RefreshSphereAspect;
+        _aspect.Resized += FitSphereViewport;
         RebuildAll();
     }
 
@@ -74,6 +76,7 @@ public partial class Visualization : PanelContainer
             _state.LoadChanged -= OnChannelChanged;
             _state.ProjectionChanged -= OnProjectionChanged;
             _state.SelectedCellChanged -= OnSelectedCellChanged;
+            _state.SphereCameraChanged -= OnSphereCameraChanged;
         }
     }
 
@@ -87,6 +90,7 @@ public partial class Visualization : PanelContainer
             _state.LoadChanged -= OnChannelChanged;
             _state.ProjectionChanged -= OnProjectionChanged;
             _state.SelectedCellChanged -= OnSelectedCellChanged;
+            _state.SphereCameraChanged -= OnSphereCameraChanged;
         }
         _state = state;
         _cell = cell;
@@ -95,6 +99,7 @@ public partial class Visualization : PanelContainer
         _state.LoadChanged += OnChannelChanged;
         _state.ProjectionChanged += OnProjectionChanged;
         _state.SelectedCellChanged += OnSelectedCellChanged;
+        _state.SphereCameraChanged += OnSphereCameraChanged;
         RebuildAll();
     }
 
@@ -154,7 +159,12 @@ public partial class Visualization : PanelContainer
     private void ApplyProjection(EarthProjectionMode mode)
     {
         _mat.Shader = Shaders[mode];
-        _aspect.Ratio = (float)EarthProjection.AspectRatio(mode);
+        _hoverLabel.Text = mode == EarthProjectionMode.Sphere
+            ? "Drag to rotate · Scroll to zoom · Double-click to reset" : "";
+        if (mode == EarthProjectionMode.Sphere)
+            FitSphereViewport();
+        else
+            _aspect.Ratio = (float)EarthProjection.AspectRatio(mode);
         if (mode == EarthProjectionMode.Mercator)
             _mat.SetShaderParameter("merc_y_max", EarthProjection.MercatorYMax);
         else if (mode == EarthProjectionMode.Robinson)
@@ -164,10 +174,33 @@ public partial class Visualization : PanelContainer
         }
         else if (mode == EarthProjectionMode.Sphere)
         {
-            _mat.SetShaderParameter("cam_dist", EarthProjection.SphereCamDist);
+            ApplySphereCamera();
             _mat.SetShaderParameter("tan_half_fov", EarthProjection.SphereTanHalfFov);
             RefreshSphereAspect();
         }
+    }
+
+    private void OnSphereCameraChanged(object? sender, EventArgs e)
+    {
+        if (_state?.Projection != EarthProjectionMode.Sphere) return;
+        ApplySphereCamera();
+        _hoverLabel.Text = "Drag to rotate · Scroll to zoom · Double-click to reset";
+    }
+
+    private void ApplySphereCamera()
+    {
+        if (_state is null || _state.Projection != EarthProjectionMode.Sphere) return;
+        _mat.SetShaderParameter("cam_dist", _state.SphereDistance);
+        _mat.SetShaderParameter("camera_yaw", _state.SphereYaw);
+        _mat.SetShaderParameter("camera_pitch", _state.SpherePitch);
+    }
+
+    private void FitSphereViewport()
+    {
+        if (_state?.Projection != EarthProjectionMode.Sphere || _aspect.Size.Y <= 0) return;
+        // Keep the quad as large as the available cell viewport. The sphere
+        // shader and hover probe use the actual quad aspect to avoid distortion.
+        _aspect.Ratio = _aspect.Size.X / _aspect.Size.Y;
     }
 
     private void RefreshSphereAspect()
@@ -344,7 +377,25 @@ public partial class Visualization : PanelContainer
             mb.ButtonIndex == MouseButton.Left && mb.Pressed)
         {
             _state.SelectCell(_cell);
+            if (_state.Projection == EarthProjectionMode.Sphere && mb.DoubleClick)
+                _state.ResetSphereCamera();
+            AcceptEvent();
             return;
+        }
+        if (_state.Projection == EarthProjectionMode.Sphere)
+        {
+            if (e is InputEventMouseButton wheel && wheel.Pressed &&
+                wheel.ButtonIndex is MouseButton.WheelUp or MouseButton.WheelDown)
+            {
+                _state.ZoomSphere(wheel.ButtonIndex == MouseButton.WheelUp ? 0.9 : 1.0 / 0.9);
+                AcceptEvent();
+                return;
+            }
+            if (e is InputEventMouseMotion drag && (drag.ButtonMask & MouseButtonMask.Left) != 0)
+            {
+                _state.OrbitSphere(-drag.Relative.X * 0.35, drag.Relative.Y * 0.35);
+                AcceptEvent();
+            }
         }
         if (e is not InputEventMouseMotion) return;
         if (!_hasData || _geom is null || _frames.Count == 0)
@@ -358,7 +409,8 @@ public partial class Visualization : PanelContainer
         double aspect = _earth.Size.Y > 0 ? _earth.Size.X / _earth.Size.Y : 1.0;
         int layer = Math.Clamp(_state.Playback.CurrentIndex, 0, _frames.Count - 1);
         if (HoverProbe.TryProbe(_state.Projection, u, v, aspect, _geom, _frames[layer],
-                out double lat, out double lon, out float value))
+                out double lat, out double lon, out float value,
+                _state.SphereYaw, _state.SpherePitch, _state.SphereDistance))
         {
             string val = float.IsNaN(value) ? "—" : value.ToString("g5");
             _hoverLabel.Text = $"{lat:F2}°, {lon:F2}° · {val}";

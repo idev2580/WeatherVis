@@ -2,7 +2,7 @@ shader_type canvas_item;
 
 // Sphere earth view. Same data path as earth_equiangular.gdshader, but the
 // "mesh" is still a static 2-D quad: the fragment shader casts a ray from the
-// fixed panel camera (cam_dist, 50-degree FOV) through each pixel and shades
+// shared orbit camera (cam_dist, yaw/pitch, 50-degree FOV) through each pixel and shades
 // the sphere hit point. Hover reads use EarthProjection.SphereInverse in C#
 // with the SAME geometry; keep them in sync. Pixels missing the sphere are
 // background. aspect (w/h of the drawn rect) is refreshed on resize.
@@ -21,6 +21,8 @@ uniform int grid_h = 9;
 uniform float cam_dist = 2.5;
 uniform float tan_half_fov = 0.46630765815;
 uniform float aspect = 1.0;
+uniform float camera_yaw = 0.0;
+uniform float camera_pitch = 0.0;
 uniform vec3 color_missing : source_color = vec3(0.5, 0.5, 0.5);
 uniform vec3 color_bg : source_color = vec3(0.09, 0.11, 0.14);
 
@@ -62,6 +64,11 @@ void fragment() {
 			float t = -half_b - sqrt(disc);
 			if (t >= 0.0) {
 				vec3 p = ro + dir * t;
+				float cy = cos(radians(camera_yaw)), sy = sin(radians(camera_yaw));
+				float cp = cos(radians(camera_pitch)), sp = sin(radians(camera_pitch));
+				float py = cp * p.y + sp * p.z;
+				float pz = cp * p.z - sp * p.y;
+				p = vec3(cy * p.x + sy * pz, py, cy * pz - sy * p.x);
 				float r = length(p);
 				float lat = degrees(asin(clamp(p.y / r, -1.0, 1.0)));
 				float lon = mod(degrees(atan(p.x, p.z)), 360.0);

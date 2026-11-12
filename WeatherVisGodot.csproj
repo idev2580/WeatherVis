@@ -8,6 +8,6 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <LangVersion>latest</LangVersion>
     <!-- Never compile SDK temp output or the standalone test harness. -->
-    <DefaultItemExcludes>$(DefaultItemExcludes);.godot/**/*;tests/**/*</DefaultItemExcludes>
+    <DefaultItemExcludes>$(DefaultItemExcludes);.godot/**/*;tests/**/*;native/**/*</DefaultItemExcludes>
   </PropertyGroup>
 </Project>

@@ -75,10 +75,16 @@ public sealed class DataCache
             return;
         }
 
-        var src = new float[count];
-        reader.ReadF32(varName, origin, srcShape, src);
+        // A WB2 sample/partial variable may cover fewer times than the shared
+        // coordinate. Read its available intersection and retain NaN elsewhere.
+        var readShape = srcShape.Select((size, axis) =>
+            Math.Max(0, Math.Min(size, variable.Shape[axis] - origin[axis]))).ToArray();
+        long readCount = 1;
+        foreach (long size in readShape) readCount *= size;
+        var src = new float[readCount];
+        if (readCount > 0) reader.ReadF32(varName, origin, readShape, src);
 
-        var srcStrides = StridesOf(srcShape);
+        var srcStrides = StridesOf(readShape);
         var data = new float[count];
         var idx = new long[axes.Length];
         for (long n = 0; n < count; n++)
@@ -90,9 +96,14 @@ public sealed class DataCache
                 rest /= shape[k];
             }
             long sflat = 0;
+            bool available = true;
             for (int k = 0; k < axes.Length; k++)
-                sflat += idx[k] * srcStrides[srcAxisOfRole[axes[k]]];
-            data[n] = src[sflat];
+            {
+                int sourceAxis = srcAxisOfRole[axes[k]];
+                available &= idx[k] < readShape[sourceAxis];
+                sflat += idx[k] * srcStrides[sourceAxis];
+            }
+            data[n] = available ? src[sflat] : float.NaN;
         }
         _arrays[(dataset.Id, varName)] =
             new LoadedArray(data, axes, shape, StridesOf(shape));

@@ -27,12 +27,12 @@ public partial class Main : Control
     public override void _Ready()
     {
         _topBar = GetNode<TopBar>("Layout/TopBar");
-        _listPanel = GetNode<DatasetListPanel>("Layout/MainView/LeftPanel/LeftScroll/LeftContent/DatasetList");
-        _loadPanel = GetNode<DatasetLoadPanel>("Layout/MainView/LeftPanel/LeftScroll/LeftContent/DatasetLoad");
+        _listPanel = GetNode<DatasetListPanel>("Layout/MainView/LeftPanel/LeftScroll/LeftContent/ImportSection/Padding/Content/DatasetList");
+        _loadPanel = GetNode<DatasetLoadPanel>("Layout/MainView/LeftPanel/LeftScroll/LeftContent/LoadSection/Padding/Content/DatasetLoad");
         _selectorPanel = GetNode<DataSelectorPanel>(
-            "Layout/MainView/LeftPanel/LeftScroll/LeftContent/VisualizationConfigurationPanel/DataSelector");
+            "Layout/MainView/LeftPanel/LeftScroll/LeftContent/VisualizationConfigurationPanel/SelectorSection/Padding/Content/DataSelector");
         _splitController = GetNode<ScreenSplitController>(
-            "Layout/MainView/LeftPanel/LeftScroll/LeftContent/VisualizationConfigurationPanel/ScreenSplit");
+            "Layout/MainView/LeftPanel/LeftScroll/LeftContent/VisualizationConfigurationPanel/SplitSection/Padding/Content/ScreenSplit");
         _vizPanel = GetNode<VisualizationPanel>("Layout/MainView/RightPanel/VisualizationPanel");
 
         _listPanel.Bind(_state);

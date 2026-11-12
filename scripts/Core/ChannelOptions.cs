@@ -40,13 +40,13 @@ public static class ChannelOptions
         v.DimNames.Any(d => DimNames.Normalize(d) == StandardDim.Level);
 
     /// <summary>Level dropdown for a dataset id ("GT" = union over GT datasets).</summary>
-    public static IReadOnlyList<LevelItem> BuildLevelItems(AppState state, string datasetId)
+    public static IReadOnlyList<LevelItem> BuildLevelItems(AppState state, string datasetId, string? varName = null)
     {
         if (datasetId == ChannelSelection.GroundTruthId)
         {
             var union = new SortedSet<double>();
             foreach (var gt in state.Registry.GroundTruths)
-                if (gt.Variables.Any(VarHasLevel))
+                if (gt.Variables.Any(v => (varName is null || v.Name == varName) && VarHasLevel(v)))
                     foreach (double l in gt.Levels)
                         union.Add(l);
             if (union.Count == 0)
@@ -56,7 +56,7 @@ public static class ChannelOptions
         }
 
         var ds = state.Registry.Datasets.FirstOrDefault(d => d.Id == datasetId);
-        if (ds is null || !ds.Variables.Any(VarHasLevel))
+        if (ds is null || !ds.Variables.Any(v => (varName is null || v.Name == varName) && VarHasLevel(v)))
             return new[] { new LevelItem(ChannelSelection.NoLevel, "NoLevel", null) };
         return ds.Levels.Select((l, i) =>
             new LevelItem(i, l.ToString("g"), l)).ToList();
@@ -127,7 +127,7 @@ public static class ChannelOptions
         {
             ds = "GT";
             level = sel.LevelIndex == ChannelSelection.NoLevel ? "NoLevel"
-                : BuildLevelItems(state, sel.DatasetId)
+                : BuildLevelItems(state, sel.DatasetId, sel.VarName)
                     .FirstOrDefault(l => l.Index == sel.LevelIndex)?.Label ?? "?";
         }
         else
@@ -168,7 +168,7 @@ public static class ChannelOptions
         string id = items[0].Id;
         string? var = BuildVarItems(state, id).FirstOrDefault();
         if (var is null) return null;
-        var levels = BuildLevelItems(state, id);
+        var levels = BuildLevelItems(state, id, var);
         var derived = BuildDerivedItems(state, id);
         if (derived.Count == 0) return null;
         var d0 = derived[0];

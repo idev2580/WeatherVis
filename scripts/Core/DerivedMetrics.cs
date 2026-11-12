@@ -362,7 +362,7 @@ public sealed class DerivedStore
     private static int ResolveGtLevel(AppState state, WeatherDataset gt,
         ChannelSelection sel, out bool ok)
     {
-        var levels = ChannelOptions.BuildLevelItems(state, ChannelSelection.GroundTruthId)
+        var levels = ChannelOptions.BuildLevelItems(state, ChannelSelection.GroundTruthId, sel.VarName)
             .Where(l => l.Value.HasValue).Select(l => l.Value!.Value).ToList();
         if (sel.LevelIndex == ChannelSelection.NoLevel)
         {
