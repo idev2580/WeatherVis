@@ -144,6 +144,12 @@ scenes/*.tscn ──signal──▶ scripts/*.cs (AppState, DatasetRegistry, Loa
 - 구면의 1:1 뷰 제한을 해제하고 셀의 실제 가로세로 비율을 사용한다.
 - 가로·세로로 긴 셀에서 뷰 크기와 셰이더 aspect를 검증한다.
 
+### Plan 11. Import/Load 리더 연결 수정 — [x] 완료 (2026-11-12, 빌드 오류/경고 0·기존 회귀 ALL PASS; UI 실행 검증은 .NET Godot 부재로 미확인)
+
+- [x] 사용자 승인한 `Main._Ready()` 한 줄로 Load에 Import와 같은 리더 팩토리를 전달한다.
+- [x] 빌드 및 기존 회귀 검증 결과를 개발 이력에 기록한다.
+- 실제 UI Import/Load 버튼 검증은 시도했으나, PATH의 Godot이 C# 미지원 일반판이므로 실행하지 못했다. `wb2_era5_1440x721_48h.zarr`의 버튼 로드 성공 여부는 .NET Godot에서 추가 확인이 필요하다.
+
 ## Validation Plan
 
 - `dotnet build` + `godot --headless --import` (스캐폴드/매 단계).
