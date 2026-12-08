@@ -150,6 +150,19 @@ scenes/*.tscn ──signal──▶ scripts/*.cs (AppState, DatasetRegistry, Loa
 - [x] 빌드 및 기존 회귀 검증 결과를 개발 이력에 기록한다.
 - 실제 UI Import/Load 버튼 검증은 시도했으나, PATH의 Godot이 C# 미지원 일반판이므로 실행하지 못했다. `wb2_era5_1440x721_48h.zarr`의 버튼 로드 성공 여부는 .NET Godot에서 추가 확인이 필요하다.
 
+### Plan 12. WB2 다운로드 스크립트 정리 + NeuralGCM 비교 샘플 — [x] 완료 (2026-12-08, 샘플 4종 다운로드·재오픈 검증. 앱 Import/Load는 .NET Godot 부재로 미확인. 로그: `agents-logs/20261208-12:30-plan-12-wb2-download-neuralgcm-samples-1.md`)
+
+- 사용자 결정(2026-12-08): 비교는 NeuralGCM 1.5°(240×121 등각)와 ERA5 1.5°(240×121 등각)로 한다.
+  샘플은 초기시각 2020-01-01 00Z 1개, 앙상블+결정론, `temperature`·`geopotential` 13레벨,
+  예보 최대 리드타임까지 받는다. ERA5 0.25°는 같은 시각부터 +360h를 6h 간격으로 받는다.
+- [x] `data/scripts/download_wb2_48h.py` → `download_wb2.py`로 이름 변경, 예보/GT 자동 판별
+  (`prediction_timedelta` 유무), `--base-time`/`--lead-hours`/`--levels`/`--step-hours`,
+  시간(리드) 블록 단위 이어쓰기로 RAM 사용 제한, 리드타임 hours 단위 고정 출력,
+  블록 타임아웃(`--block-timeout`) + 이어받기(`--resume`).
+- [x] `data/scripts/download_samples.sh`: 위 4개 샘플 일괄 다운로드.
+- [x] 로컬 픽스처로 스모크 검증, 실제 샘플 다운로드 및 재오픈 검증.
+- [x] README의 데이터 받기 절차 갱신, 개발 이력 기록.
+
 ## Validation Plan
 
 - `dotnet build` + `godot --headless --import` (스캐폴드/매 단계).
