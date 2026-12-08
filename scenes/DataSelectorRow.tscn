@@ -28,19 +28,7 @@ text = "Dataset"
 layout_mode = 2
 size_flags_horizontal = 3
 clip_text = true
-
-[node name="LevelRow" type="HBoxContainer" parent="Box/Fields"]
-layout_mode = 2
-
-[node name="LevelLabel" type="Label" parent="Box/Fields/LevelRow"]
-custom_minimum_size = Vector2(64, 0)
-layout_mode = 2
-text = "Level"
-
-[node name="LevelOption" type="OptionButton" parent="Box/Fields/LevelRow"]
-layout_mode = 2
-size_flags_horizontal = 3
-clip_text = true
+fit_to_longest_item = false
 
 [node name="VarRow" type="HBoxContainer" parent="Box/Fields"]
 layout_mode = 2
@@ -54,6 +42,21 @@ text = "Variable"
 layout_mode = 2
 size_flags_horizontal = 3
 clip_text = true
+fit_to_longest_item = false
+
+[node name="LevelRow" type="HBoxContainer" parent="Box/Fields"]
+layout_mode = 2
+
+[node name="LevelLabel" type="Label" parent="Box/Fields/LevelRow"]
+custom_minimum_size = Vector2(64, 0)
+layout_mode = 2
+text = "Level"
+
+[node name="LevelOption" type="OptionButton" parent="Box/Fields/LevelRow"]
+layout_mode = 2
+size_flags_horizontal = 3
+clip_text = true
+fit_to_longest_item = false
 
 [node name="DerivedRow" type="HBoxContainer" parent="Box/Fields"]
 layout_mode = 2
@@ -67,3 +70,19 @@ text = "Derived"
 layout_mode = 2
 size_flags_horizontal = 3
 clip_text = true
+fit_to_longest_item = false
+
+[node name="MemberRow" type="HBoxContainer" parent="Box/Fields"]
+visible = false
+layout_mode = 2
+
+[node name="MemberLabel" type="Label" parent="Box/Fields/MemberRow"]
+custom_minimum_size = Vector2(64, 0)
+layout_mode = 2
+text = "Member"
+
+[node name="MemberOption" type="OptionButton" parent="Box/Fields/MemberRow"]
+layout_mode = 2
+size_flags_horizontal = 3
+clip_text = true
+fit_to_longest_item = false

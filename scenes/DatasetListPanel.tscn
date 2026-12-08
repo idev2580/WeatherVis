@@ -5,12 +5,6 @@
 [node name="DatasetListPanel" type="VBoxContainer"]
 script = ExtResource("1_list")
 
-[node name="HeaderLabel" type="Label" parent="."]
-layout_mode = 2
-theme_override_font_sizes/font_size = 18
-theme_override_colors/font_color = Color(0.72, 0.83, 1, 1)
-text = "01  Data Import"
-
 [node name="DatasetList" type="ItemList" parent="."]
 custom_minimum_size = Vector2(0, 100)
 layout_mode = 2

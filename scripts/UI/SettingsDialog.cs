@@ -6,9 +6,9 @@ namespace WeatherVisGodot.UI;
 
 /// <summary>
 /// Settings dialog (SPEC TopBar MenuBar): derived-cache directory path,
-/// cache stats + clear, and the fixed nearest-sampler display (SPEC
-/// Optimization Policy 1). Owns no state: everything renders from the bound
-/// <see cref="AppState.CacheStore"/>.
+/// cache stats + clear, the memory limit for unused channel data (A-14),
+/// and the fixed nearest-sampler display (SPEC Optimization Policy 1).
+/// Owns no state: everything renders from the bound <see cref="AppState"/>.
 /// </summary>
 public partial class SettingsDialog : AcceptDialog
 {
@@ -18,6 +18,9 @@ public partial class SettingsDialog : AcceptDialog
     private Label _statsLabel = null!;
     private Label _errorLabel = null!;
     private CheckBox _nearestCheck = null!;
+    private SpinBox _memorySpin = null!;
+    private Label _memoryStats = null!;
+    private bool _refreshing;
     private FileDialog _fileDialog = null!;
 
     /// <summary>Shares one <see cref="AppState"/>. Safe to call once after instantiate.</summary>
@@ -33,6 +36,9 @@ public partial class SettingsDialog : AcceptDialog
         _statsLabel = GetNode<Label>("Main/StatsLabel");
         _errorLabel = GetNode<Label>("Main/ErrorLabel");
         _nearestCheck = GetNode<CheckBox>("Main/NearestCheck");
+        _memorySpin = GetNode<SpinBox>("Main/MemoryRow/MemorySpin");
+        _memoryStats = GetNode<Label>("Main/MemoryStats");
+        _memorySpin.ValueChanged += OnMemoryChanged;
         _fileDialog = GetNode<FileDialog>("FileDialog");
 
         // Fixed display (SPEC Optimization Policy 1): enforce in code since
@@ -58,6 +64,18 @@ public partial class SettingsDialog : AcceptDialog
             return;
         }
         _pathEdit.Text = _state.CacheStore.Dir;
+        _refreshing = true;
+        _memorySpin.Value = _state.Channels.BudgetBytes / Gb;
+        _refreshing = false;
+        RefreshStats();
+    }
+
+    private const double Gb = 1024.0 * 1024 * 1024;
+
+    private void OnMemoryChanged(double gb)
+    {
+        if (_refreshing || _state is null) return;
+        _state.Channels.BudgetBytes = (long)(gb * Gb);
         RefreshStats();
     }
 
@@ -66,6 +84,8 @@ public partial class SettingsDialog : AcceptDialog
         if (_state is null || _statsLabel == null) return;
         var (files, bytes) = _state.CacheStore.Stats();
         _statsLabel.Text = $"Cache: {files} files, {FormatBytes(bytes)} in '{_state.CacheStore.Dir}'";
+        _memoryStats.Text = $"In memory: {_state.Channels.Count} blocks, " +
+            $"{FormatBytes(_state.Channels.TotalBytes)}";
     }
 
     private void OnApplyPressed()
@@ -81,7 +101,7 @@ public partial class SettingsDialog : AcceptDialog
             _errorLabel.Text = "Enter a cache directory path first.";
             return;
         }
-        // DirChanged already repoints Derived.CacheDir; ensure it exists.
+        // Ensure the new directory exists.
         if (!_state.CacheStore.Ensure())
             _errorLabel.Text = $"Cannot create directory: {_state.CacheStore.LastError}";
         else
@@ -107,6 +127,7 @@ public partial class SettingsDialog : AcceptDialog
         {
             < 1024 => $"{bytes} B",
             < 1024 * 1024 => $"{bytes / 1024.0:F1} KB",
-            _ => $"{bytes / (1024.0 * 1024):F1} MB",
+            < 1024L * 1024 * 1024 => $"{bytes / (1024.0 * 1024):F1} MB",
+            _ => $"{bytes / Gb:F2} GB",
         };
 }

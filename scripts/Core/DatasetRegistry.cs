@@ -35,7 +35,7 @@ public sealed class DatasetRegistry
         var found = new List<string>();
         foreach (var a in schema.Arrays)
         {
-            if (a.Shape.Length < 2) continue; // coordinates are not candidates
+            if (!IsDataVariable(a)) continue; // coordinates are not candidates
             foreach (var dim in a.DimNames)
             {
                 if (!DimNames.IsReserved(dim) && !found.Contains(dim))
@@ -58,21 +58,45 @@ public sealed class DatasetRegistry
         return list.Count > 0 ? list[0] : null;
     }
 
-    public WeatherDataset Import(IZarrReader reader, string path, ImportOptions options)
+    /// <summary>Synchronous import: <see cref="Build"/> then <see cref="Add"/>.</summary>
+    public WeatherDataset Import(IZarrReader reader, string path, ImportOptions options) =>
+        Add(Build(reader, path, options));
+
+    /// <summary>
+    /// Reads the store and builds a dataset without registering it. Safe on a
+    /// worker thread (A-15): it only reads the dataset list for the GT
+    /// overlap pre-check; <see cref="Add"/> checks again on the main thread.
+    /// </summary>
+    public WeatherDataset Build(IZarrReader reader, string path, ImportOptions options)
     {
         var schema = reader.Open(path);
         var byName = schema.Arrays.ToDictionary(a => a.Name);
 
-        double[] time = ReadCoord1D(reader, byName, "time");
-        double[] lat = ReadCoord1D(reader, byName, "latitude", "lat");
-        double[] lon = ReadCoord1D(reader, byName, "longitude", "lon");
+        // Coordinates are found by role, so init_time / valid_time /
+        // forecast_reference_time stores import like WB2's plain `time`.
+        var timeCoord = DimNames.FindCoord(schema, StandardDim.Time);
+        double[] time = ReadCoord(reader, timeCoord);
+        // Stores count time from different epochs ("hours since 1959-01-01"
+        // vs "hours since 2019-12-15"): convert to one axis so frames, Load
+        // ranges and GT matching compare the same instants.
+        string rawUnits = timeCoord?.Attr("units") is { Length: > 0 } u ? u : schema.TimeUnits ?? string.Empty;
+        string timeUnit = rawUnits;
+        if (TimeUtils.TryToCanonicalHours(time, rawUnits, out var hours))
+        {
+            time = hours;
+            timeUnit = TimeUtils.CanonicalUnits;
+        }
+        double[] lat = ReadCoord(reader, DimNames.FindCoord(schema, StandardDim.Latitude));
+        double[] lon = ReadCoord(reader, DimNames.FindCoord(schema, StandardDim.Longitude));
 
-        bool isForecast = byName.ContainsKey("prediction_timedelta") ||
-            schema.Arrays.Any(a => a.Shape.Length >= 2 &&
-                a.DimNames.Any(d => DimNames.Normalize(d) == StandardDim.PredictionTimedelta));
+        var leadCoord = DimNames.FindCoord(schema, StandardDim.PredictionTimedelta);
+        bool isForecast = IsForecastSchema(schema);
 
-        long[] leads = isForecast ? ReadCoord1DInt(reader, byName, "prediction_timedelta") : Array.Empty<long>();
-        double[] levels = ReadCoord1D(reader, byName, "level", "pressure_level");
+        double leadScale = TimeUtils.LeadHoursPerUnit(leadCoord?.Attr("units"));
+        long[] leads = isForecast
+            ? ReadCoord(reader, leadCoord).Select(v => (long)Math.Round(v * leadScale)).ToArray()
+            : Array.Empty<long>();
+        double[] levels = ReadCoord(reader, DimNames.FindCoord(schema, StandardDim.Level));
 
         DatasetKind kind;
         string? ensembleDim = null;
@@ -120,16 +144,23 @@ public sealed class DatasetRegistry
             LeadHours = leads,
             MemberIds = members,
             EnsembleDim = ensembleDim,
-            TimeUnit = schema.TimeUnits ?? string.Empty,
+            TimeUnit = timeUnit,
             Variables = schema.Arrays
-                .Where(a => a.Shape.Length >= 2)
+                .Where(IsDataVariable)
                 .Select(a => new VariableInfo(a.Name, a.Dtype, a.Shape, a.DimNames))
                 .ToList(),
         };
 
         if (kind == DatasetKind.GroundTruth)
             RejectOverlappingGroundTruth(dataset);
+        return dataset;
+    }
 
+    /// <summary>Registers a built dataset (main thread). Re-applies the GT overlap rule.</summary>
+    public WeatherDataset Add(WeatherDataset dataset)
+    {
+        if (dataset.Kind == DatasetKind.GroundTruth)
+            RejectOverlappingGroundTruth(dataset);
         _datasets.Add(dataset);
         return dataset;
     }
@@ -160,6 +191,31 @@ public sealed class DatasetRegistry
             foreach (long l in leads)
                 set.Add(t + l);
         return set.ToArray();
+    }
+
+    /// <summary>SPEC: a store with a prediction_timedelta (lead) axis is a forecast.</summary>
+    public static bool IsForecastSchema(ZarrStoreSchema schema) =>
+        DimNames.FindCoord(schema, StandardDim.PredictionTimedelta) is not null ||
+        schema.Arrays.Any(a => IsDataVariable(a) &&
+            a.DimNames.Any(d => DimNames.Normalize(d) == StandardDim.PredictionTimedelta));
+
+    /// <summary>
+    /// A data variable is a gridded field: rank >= 2 with both latitude and
+    /// longitude axes. 2-D coordinates such as `valid_time(time,
+    /// prediction_timedelta)` are not variables.
+    /// </summary>
+    public static bool IsDataVariable(ZarrArraySchema a) =>
+        a.Shape.Length >= 2 &&
+        a.DimNames.Any(d => DimNames.Normalize(d) == StandardDim.Latitude) &&
+        a.DimNames.Any(d => DimNames.Normalize(d) == StandardDim.Longitude);
+
+    private static double[] ReadCoord(IZarrReader reader, ZarrArraySchema? coord)
+    {
+        if (coord is null) return Array.Empty<double>();
+        long len = coord.Shape[0];
+        var dst = new double[len];
+        reader.ReadF64(coord.Name, new long[] { 0 }, new long[] { len }, dst);
+        return dst;
     }
 
     private static double[] ReadCoord1D(IZarrReader reader,

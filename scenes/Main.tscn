@@ -1,4 +1,4 @@
-[gd_scene load_steps=9 format=3]
+[gd_scene load_steps=11 format=3]
 
 [ext_resource type="Script" path="res://scripts/Main.cs" id="1_main"]
 [ext_resource type="PackedScene" path="res://scenes/TopBar.tscn" id="2_top"]
@@ -9,6 +9,8 @@
 [ext_resource type="PackedScene" path="res://scenes/VisualizationPanel.tscn" id="7_viz"]
 
 [ext_resource type="PackedScene" path="res://scenes/SidebarSection.tscn" id="8_section"]
+[ext_resource type="Script" path="res://scripts/UI/JobRunner.cs" id="9_jobs"]
+[ext_resource type="PackedScene" path="res://scenes/LoadingPopup.tscn" id="10_popup"]
 
 [node name="Main" type="Control"]
 layout_mode = 3
@@ -50,12 +52,14 @@ theme_override_constants/separation = 14
 
 [node name="ImportSection" parent="Layout/MainView/LeftPanel/LeftScroll/LeftContent" instance=ExtResource("8_section")]
 layout_mode = 2
+title = "01  Data Import"
 
 [node name="DatasetList" parent="Layout/MainView/LeftPanel/LeftScroll/LeftContent/ImportSection/Padding/Content" instance=ExtResource("3_list")]
 layout_mode = 2
 
 [node name="LoadSection" parent="Layout/MainView/LeftPanel/LeftScroll/LeftContent" instance=ExtResource("8_section")]
 layout_mode = 2
+title = "02  Data Load"
 
 [node name="DatasetLoad" parent="Layout/MainView/LeftPanel/LeftScroll/LeftContent/LoadSection/Padding/Content" instance=ExtResource("4_load")]
 layout_mode = 2
@@ -66,12 +70,14 @@ theme_override_constants/separation = 14
 
 [node name="SplitSection" parent="Layout/MainView/LeftPanel/LeftScroll/LeftContent/VisualizationConfigurationPanel" instance=ExtResource("8_section")]
 layout_mode = 2
+title = "03  Screen Split"
 
 [node name="ScreenSplit" parent="Layout/MainView/LeftPanel/LeftScroll/LeftContent/VisualizationConfigurationPanel/SplitSection/Padding/Content" instance=ExtResource("6_split")]
 layout_mode = 2
 
 [node name="SelectorSection" parent="Layout/MainView/LeftPanel/LeftScroll/LeftContent/VisualizationConfigurationPanel" instance=ExtResource("8_section")]
 layout_mode = 2
+title = "04  Data Selector"
 
 [node name="DataSelector" parent="Layout/MainView/LeftPanel/LeftScroll/LeftContent/VisualizationConfigurationPanel/SelectorSection/Padding/Content" instance=ExtResource("5_sel")]
 layout_mode = 2
@@ -83,3 +89,8 @@ size_flags_horizontal = 3
 [node name="VisualizationPanel" parent="Layout/MainView/RightPanel" instance=ExtResource("7_viz")]
 layout_mode = 2
 size_flags_vertical = 3
+
+[node name="JobRunner" type="Node" parent="."]
+script = ExtResource("9_jobs")
+
+[node name="LoadingPopup" parent="JobRunner" instance=ExtResource("10_popup")]

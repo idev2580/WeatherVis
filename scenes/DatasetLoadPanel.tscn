@@ -5,19 +5,40 @@
 [node name="DatasetLoadPanel" type="VBoxContainer"]
 script = ExtResource("1_load")
 
-[node name="HeaderLabel" type="Label" parent="."]
+[node name="HeaderRow" type="HBoxContainer" parent="."]
 layout_mode = 2
-theme_override_font_sizes/font_size = 18
-theme_override_colors/font_color = Color(0.72, 0.83, 1, 1)
-text = "02  Data Load"
 
-[node name="CoverageLabel" type="Label" parent="."]
+[node name="CoverageLabel" type="Label" parent="HeaderRow"]
 layout_mode = 2
+size_flags_horizontal = 3
 text = "No datasets imported."
+autowrap_mode = 2
+
+[node name="HelpButton" type="Button" parent="HeaderRow"]
+custom_minimum_size = Vector2(30, 30)
+layout_mode = 2
+tooltip_text = "What does the load range mean?"
+toggle_mode = true
+text = "?"
+
+[node name="HelpText" type="Label" parent="."]
+visible = false
+custom_minimum_size = Vector2(0, 0)
+layout_mode = 2
+theme_override_colors/font_color = Color(0.82, 0.88, 0.96, 1)
+theme_override_font_sizes/font_size = 13
+text = "Load decides what the playback uses; data is read into memory when a cell picks a channel.
+Ground truth only: Start ~ Start + Duration is the time range played.
+With a forecast it depends on the playback mode (toggle in the top bar; switching reloads):
+• Forecast fixed (default after Load): plays one forecast, the one started at Start or just before it, from its first lead up to Duration hours (max 720 h). Ground truth covers the same times.
+• Lead fixed: Start ~ Start + Duration is the time range shown; each time shows the forecast started N hours earlier (N = the lead when you switched).
+Lead 0 h is the starting state, not a forecast, so it is never loaded.
+Times are UTC: type Start as YYYY-MM-DD HH:MM. Duration is in hours."
+autowrap_mode = 2
 
 [node name="StartLabel" type="Label" parent="."]
 layout_mode = 2
-text = "Start (valid time)"
+text = "Start (valid time, UTC)"
 
 [node name="StartRow" type="HBoxContainer" parent="."]
 layout_mode = 2
@@ -27,12 +48,13 @@ layout_mode = 2
 size_flags_horizontal = 3
 
 [node name="StartEdit" type="LineEdit" parent="StartRow"]
-custom_minimum_size = Vector2(90, 0)
+custom_minimum_size = Vector2(150, 0)
+placeholder_text = "YYYY-MM-DD HH:MM"
 layout_mode = 2
 
 [node name="DurationLabel" type="Label" parent="."]
 layout_mode = 2
-text = "Duration"
+text = "Duration (h)"
 
 [node name="DurationRow" type="HBoxContainer" parent="."]
 layout_mode = 2
@@ -45,21 +67,11 @@ size_flags_horizontal = 3
 custom_minimum_size = Vector2(90, 0)
 layout_mode = 2
 
-[node name="LeadRow" type="HBoxContainer" parent="."]
-visible = false
+[node name="RangeLabel" type="Label" parent="."]
 layout_mode = 2
-
-[node name="LeadLabel" type="Label" parent="LeadRow"]
-layout_mode = 2
-text = "Lead cap (h)"
-
-[node name="LeadSlider" type="HSlider" parent="LeadRow"]
-layout_mode = 2
-size_flags_horizontal = 3
-
-[node name="LeadEdit" type="LineEdit" parent="LeadRow"]
-custom_minimum_size = Vector2(90, 0)
-layout_mode = 2
+theme_override_colors/font_color = Color(0.85, 0.91, 1, 1)
+text = ""
+autowrap_mode = 2
 
 [node name="LoadButton" type="Button" parent="."]
 layout_mode = 2

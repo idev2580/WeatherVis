@@ -12,9 +12,12 @@ namespace WeatherVisGodot.Viz;
 /// frame follows <see cref="PlaybackState"/>.
 ///
 /// GPU upload (SPEC optimization policy 3): the channel's whole frame
-/// sequence is uploaded ONCE as a <c>Texture2DArray</c> (R32F layers);
-/// animation only changes the <c>layer_index</c> uniform. Re-uploads happen
-/// only on load / channel / lead-time changes, never per frame.
+/// sequence is uploaded ONCE as a <c>Texture2DArray</c> (R32F layers) and
+/// shared through <see cref="ChannelTextureCache"/> with every other cell
+/// showing the same channel (A-13); animation only changes the
+/// <c>layer_index</c> uniform. Re-uploads happen only on load / channel /
+/// playback-view (mode / fixed lead / fixed init) changes, never per frame. While the channel's data is still
+/// being read the cell shows "Loading…".
 /// </summary>
 public partial class Visualization : PanelContainer
 {
@@ -38,6 +41,7 @@ public partial class Visualization : PanelContainer
     };
 
     private AppState? _state;
+    private ChannelTextureCache? _textures;
     private int _cell;
 
     private Label _channelLabel = null!;
@@ -47,11 +51,11 @@ public partial class Visualization : PanelContainer
     private Colorbar _colorbar = null!;
 
     private readonly ShaderMaterial _mat = new();
-    private Texture2DArray? _tex;
-    private List<float[]> _frames = new();
-    private HoverProbe.GridGeometry? _geom;
-    private long _lead;
+    private ChannelTextureCache.Entry? _entry;
+    private string _viewKey = "";
     private bool _hasData;
+
+    private ChannelView? View => _entry?.View;
 
     public override void _Ready()
     {
@@ -69,45 +73,54 @@ public partial class Visualization : PanelContainer
 
     public override void _ExitTree()
     {
-        if (_state is not null)
-        {
-            _state.Playback.Changed -= OnPlaybackChanged;
-            _state.CellSelectionsChanged -= OnChannelChanged;
-            _state.LoadChanged -= OnChannelChanged;
-            _state.ProjectionChanged -= OnProjectionChanged;
-            _state.SelectedCellChanged -= OnSelectedCellChanged;
-            _state.SphereCameraChanged -= OnSphereCameraChanged;
-        }
+        Unsubscribe();
+        ReleaseEntry();
     }
 
-    /// <summary>Binds one cell index of the shared state.</summary>
-    public void Bind(AppState state, int cell)
+    /// <summary>Binds one cell index of the shared state and texture cache.</summary>
+    public void Bind(AppState state, int cell, ChannelTextureCache textures)
     {
-        if (_state is not null)
-        {
-            _state.Playback.Changed -= OnPlaybackChanged;
-            _state.CellSelectionsChanged -= OnChannelChanged;
-            _state.LoadChanged -= OnChannelChanged;
-            _state.ProjectionChanged -= OnProjectionChanged;
-            _state.SelectedCellChanged -= OnSelectedCellChanged;
-            _state.SphereCameraChanged -= OnSphereCameraChanged;
-        }
+        Unsubscribe();
+        ReleaseEntry();
         _state = state;
+        _textures = textures;
         _cell = cell;
         _state.Playback.Changed += OnPlaybackChanged;
         _state.CellSelectionsChanged += OnChannelChanged;
         _state.LoadChanged += OnChannelChanged;
+        _state.ChannelDataChanged += OnChannelChanged;
         _state.ProjectionChanged += OnProjectionChanged;
         _state.SelectedCellChanged += OnSelectedCellChanged;
         _state.SphereCameraChanged += OnSphereCameraChanged;
         RebuildAll();
     }
 
+    private void Unsubscribe()
+    {
+        if (_state is null) return;
+        _state.Playback.Changed -= OnPlaybackChanged;
+        _state.CellSelectionsChanged -= OnChannelChanged;
+        _state.LoadChanged -= OnChannelChanged;
+        _state.ChannelDataChanged -= OnChannelChanged;
+        _state.ProjectionChanged -= OnProjectionChanged;
+        _state.SelectedCellChanged -= OnSelectedCellChanged;
+        _state.SphereCameraChanged -= OnSphereCameraChanged;
+    }
+
+    private void ReleaseEntry()
+    {
+        if (_entry is not null) _textures?.Release(_entry);
+        _entry = null;
+    }
+
+    /// <summary>The shared texture entry this cell shows (smoke tests check sharing).</summary>
+    public ChannelTextureCache.Entry? SharedEntry => _entry;
+
     private void OnPlaybackChanged(object? sender, EventArgs e)
     {
         if (_state is null) return;
-        // Lead change re-resolves the sequence; frame steps only flip layers.
-        if (_state.Playback.SelectedLeadHours != _lead)
+        // 모드·고정 리드·고정 초기화가 바뀌면 시퀀스를 다시 잡고, 프레임 이동은 레이어만 바꾼다.
+        if (_state.Playback.ViewKey != _viewKey)
             RebuildTextures();
         else
             _mat.SetShaderParameter("layer_index", _state.Playback.CurrentIndex);
@@ -126,22 +139,26 @@ public partial class Visualization : PanelContainer
     private void RebuildAll()
     {
         if (_channelLabel is null || _state is null) return; // _Ready not run / unbound.
-        if (_cell < 0 || _cell >= _state.CellSelections.Count)
+        if (_cell < 0 || _cell >= _state.CellSelections.Count ||
+            _state.CellSelections[_cell] is null)
         {
-            // Pre-load state (no datasets yet): valid empty cell, no channel.
+            // No channel picked yet (A-17): empty cell, nothing read or uploaded.
             _channelLabel.Text = $"Cell {_cell + 1}: —";
             _hasData = false;
-            _frames = new List<float[]>();
-            _geom = null;
-            _tex = null;
-            _hoverLabel.Text = "No data.";
+            ReleaseEntry();
+            _hoverLabel.Text = _state.Playback.FrameCount == 0
+                ? "Load data first."
+                : "Select data in the Data Selector.";
             _colorbar.SetRange(0, 0, false);
             _mat.SetShaderParameter("has_data", false);
             ApplyProjection(_state.Projection);
             ApplyHighlight();
             return;
         }
-        _channelLabel.Text = $"Cell {_cell + 1}: {ChannelOptions.Describe(_state, _state.CellSelections[_cell])}";
+        var shown = _state.CellSelections[_cell]!;
+        string? note = _state.Context is { } ctx ? ChannelLoader.TruthRegridNote(ctx, shown) : null;
+        _channelLabel.Text = $"Cell {_cell + 1}: {ChannelOptions.Describe(_state, shown)}" +
+            (note is null ? "" : $"\n{note}"); // A-24: GT 격자 맞춤 안내
         ApplyProjection(_state.Projection);
         RebuildTextures();
         ApplyHighlight();
@@ -210,157 +227,60 @@ public partial class Visualization : PanelContainer
     }
 
     /// <summary>
-    /// Resolves every playback frame at the selected lead and uploads the
-    /// sequence as one Texture2DArray. Unresolvable frames become NaN layers
-    /// (gray); frames whose shape differs from frame 0 are NaN-filled.
+    /// Points the shader at the shared texture of this cell's channel at the
+    /// selected lead (uploaded once per channel, see
+    /// <see cref="ChannelTextureCache"/>). Shows "Loading…" until the
+    /// channel's data is in the store, and gray (NaN) frames where the
+    /// channel has no data.
     /// </summary>
     private void RebuildTextures()
     {
         var state = _state;
-        if (state is null || _channelLabel is null) return;
-        if (_cell < 0 || _cell >= state.CellSelections.Count)
+        if (state is null || _channelLabel is null || _textures is null) return;
+        if (_cell < 0 || _cell >= state.CellSelections.Count ||
+            state.CellSelections[_cell] is not ChannelSelection sel)
         {
             RebuildAll(); // takes the empty-cell path; no recursion
             return;
         }
-        _lead = state.Playback.SelectedLeadHours;
-        _frames = new List<float[]>();
-        _geom = null;
-        _hasData = false;
-        _tex = null;
+        _viewKey = state.Playback.ViewKey;
+        var previous = _entry;
+        _entry = _textures.Acquire(state, sel);
+        if (previous is not null) _textures.Release(previous);
+        _hasData = _entry is { Texture: not null };
 
-        var frames = state.Playback.Frames;
-        var sel = state.CellSelections[_cell];
-        if (frames.Count > 0)
+        if (_entry is null)
         {
-            // Resolve first, anchor the grid shape on the first success, then
-            // fill: layers always align 1:1 with playback frames.
-            var resolved = new List<(float[]? Grid, int H, int W)>();
-            foreach (double valid in frames)
-            {
-                if (state.Derived.TryResolveGrid(state, sel, valid, _lead,
-                        out float[] grid, out int gh, out int gw))
-                    resolved.Add((grid, gh, gw));
-                else
-                    resolved.Add((null, 0, 0));
-            }
-            int anchor = resolved.FindIndex(r => r.Grid is not null);
-            if (anchor >= 0 &&
-                ResolveGeometry(state, sel, frames[anchor]) is HoverProbe.GridGeometry g)
-            {
-                int h = resolved[anchor].H;
-                int w = resolved[anchor].W;
-                _geom = g;
-                var grids = new List<float[]>(resolved.Count);
-                foreach (var (grid, gh, gw) in resolved)
-                    grids.Add(grid is not null && gh == h && gw == w
-                        ? grid : NewNaN(h * w));
-                _frames = grids;
-                _hasData = true;
-                _tex = Upload(grids, h, w);
-                (double vmin, double vmax) = RangeOf(grids);
-                _colorbar.SetRange(vmin, vmax, true);
-                SetGridUniforms(h, w, vmin, vmax);
-            }
-        }
-
-        if (!_hasData)
-        {
-            _hoverLabel.Text = "No data.";
+            _hoverLabel.Text = "Loading…";
             _colorbar.SetRange(0, 0, false);
         }
+        else if (!_hasData)
+        {
+            _hoverLabel.Text = "No data in the loaded range.";
+            _colorbar.SetRange(0, 0, false);
+        }
+        else
+        {
+            var v = _entry.View;
+            _colorbar.SetRange(v.Min, v.Max, true);
+            SetGridUniforms(v);
+            _mat.SetShaderParameter("data_tex", _entry.Texture!);
+        }
         _mat.SetShaderParameter("has_data", _hasData);
-        if (_tex is not null)
-            _mat.SetShaderParameter("data_tex", _tex);
         _mat.SetShaderParameter("layer_index", state.Playback.CurrentIndex);
     }
 
-    private void SetGridUniforms(int h, int w, double vmin, double vmax)
+    private void SetGridUniforms(ChannelView v)
     {
-        var g = _geom;
-        if (g is null) return;
-        _mat.SetShaderParameter("grid_h", h);
-        _mat.SetShaderParameter("grid_w", w);
-        _mat.SetShaderParameter("v_min", vmin);
-        _mat.SetShaderParameter("v_max", vmax);
+        var g = v.Geometry;
+        _mat.SetShaderParameter("grid_h", v.H);
+        _mat.SetShaderParameter("grid_w", v.W);
+        _mat.SetShaderParameter("v_min", v.Min);
+        _mat.SetShaderParameter("v_max", v.Max);
         _mat.SetShaderParameter("lat_first", g.LatFirst);
         _mat.SetShaderParameter("lat_inv_step", g.LatInvStep);
         _mat.SetShaderParameter("lon_first", g.LonFirst);
         _mat.SetShaderParameter("lon_inv_step", g.LonInvStep);
-    }
-
-    /// <summary>Grid coordinates behind a resolved selection at one valid time.</summary>
-    private static HoverProbe.GridGeometry? ResolveGeometry(
-        AppState state, ChannelSelection sel, double valid)
-    {
-        WeatherDataset? ds;
-        if (sel.IsGroundTruth)
-        {
-            ds = null;
-            foreach (var gt in state.Registry.GroundTruths)
-            {
-                if (Array.BinarySearch(gt.ValidTimes, valid) >= 0 && gt.HasVariable(sel.VarName))
-                {
-                    ds = gt;
-                    break;
-                }
-            }
-        }
-        else
-        {
-            ds = null;
-            foreach (var d in state.Registry.Datasets)
-            {
-                if (d.Id == sel.DatasetId)
-                {
-                    ds = d;
-                    break;
-                }
-            }
-        }
-        if (ds is null || ds.Latitudes.Length < 2 || ds.Longitudes.Length < 2)
-            return null;
-        return HoverProbe.FromCoords(ds.Latitudes, ds.Longitudes);
-    }
-
-    private static float[] NewNaN(int n)
-    {
-        var g = new float[n];
-        Array.Fill(g, float.NaN);
-        return g;
-    }
-
-    private static (double Min, double Max) RangeOf(List<float[]> grids)
-    {
-        double min = double.PositiveInfinity;
-        double max = double.NegativeInfinity;
-        foreach (var g in grids)
-        {
-            foreach (float v in g)
-            {
-                if (float.IsNaN(v)) continue;
-                if (v < min) min = v;
-                if (v > max) max = v;
-            }
-        }
-        if (double.IsPositiveInfinity(min))
-            return (0, 0);
-        return (min, max);
-    }
-
-    private static Texture2DArray Upload(List<float[]> grids, int h, int w)
-    {
-        var images = new Godot.Collections.Array<Image>();
-        foreach (var grid in grids)
-        {
-            var bytes = new byte[grid.Length * 4];
-            Buffer.BlockCopy(grid, 0, bytes, 0, bytes.Length);
-            images.Add(Image.CreateFromData(w, h, false, Image.Format.Rf, bytes));
-        }
-        var tex = new Texture2DArray();
-        if (tex.CreateFromImages(images) != Error.Ok)
-            throw new InvalidOperationException("Texture2DArray upload failed.");
-        return tex;
     }
 
     private static Godot.Collections.Array ToShaderArray(double[] values)
@@ -398,17 +318,16 @@ public partial class Visualization : PanelContainer
             }
         }
         if (e is not InputEventMouseMotion) return;
-        if (!_hasData || _geom is null || _frames.Count == 0)
-        {
-            _hoverLabel.Text = "No data.";
+        // Without data the label keeps its status ("Select data…",
+        // "Loading…", "No data in the loaded range.") from RebuildTextures.
+        if (!_hasData || View is not ChannelView view)
             return;
-        }
         Vector2 local = _earth.GetLocalMousePosition();
         double u = local.X / _earth.Size.X;
         double v = local.Y / _earth.Size.Y;
         double aspect = _earth.Size.Y > 0 ? _earth.Size.X / _earth.Size.Y : 1.0;
-        int layer = Math.Clamp(_state.Playback.CurrentIndex, 0, _frames.Count - 1);
-        if (HoverProbe.TryProbe(_state.Projection, u, v, aspect, _geom, _frames[layer],
+        int layer = Math.Clamp(_state.Playback.CurrentIndex, 0, view.Frames.Count - 1);
+        if (HoverProbe.TryProbe(_state.Projection, u, v, aspect, view.Geometry, view.Frame(layer),
                 out double lat, out double lon, out float value,
                 _state.SphereYaw, _state.SpherePitch, _state.SphereDistance))
         {

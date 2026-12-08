@@ -8,6 +8,7 @@
 #include <cstring>
 #include <filesystem>
 #include <fstream>
+#include <cstdio>
 #include <mutex>
 #include <sstream>
 #include <string>
@@ -124,14 +125,45 @@ std::string ReadStringAttr(const std::string &array_path, const std::string &key
 std::string EscapeJson(const std::string &s) {
   std::string out;
   for (char c : s) {
+    unsigned char u = static_cast<unsigned char>(c);
     if (c == '"' || c == '\\') {
       out += '\\';
       out += c;
     } else if (c == '\n') {
       out += "\\n";
+    } else if (u < 0x20) {
+      char buf[8];
+      std::snprintf(buf, sizeof(buf), "\\u%04x", u);
+      out += buf;
     } else {
       out += c;
     }
+  }
+  return out;
+}
+
+// Every string-valued attribute of an array's `.zattrs` sidecar (CF
+// metadata such as units / standard_name / long_name). Non-string values
+// and `_ARRAY_DIMENSIONS` are skipped. Empty when absent/unparsable.
+std::vector<std::pair<std::string, std::string>> ReadStringAttrs(
+    const std::string &array_path) {
+  std::vector<std::pair<std::string, std::string>> out;
+  std::ifstream f(array_path + "/.zattrs");
+  if (!f.good()) return out;
+  std::stringstream ss;
+  ss << f.rdbuf();
+  godot::String text(ss.str().c_str());
+  godot::Variant parsed = godot::JSON::parse_string(text);
+  if (parsed.get_type() != godot::Variant::DICTIONARY) return out;
+  godot::Dictionary attrs = parsed;
+  godot::Array keys = attrs.keys();
+  for (int i = 0; i < keys.size(); ++i) {
+    if (keys[i].get_type() != godot::Variant::STRING) continue;
+    godot::Variant value = attrs[keys[i]];
+    if (value.get_type() != godot::Variant::STRING) continue;
+    std::string key(godot::String(keys[i]).utf8().get_data());
+    if (key == "_ARRAY_DIMENSIONS") continue;
+    out.emplace_back(key, std::string(godot::String(value).utf8().get_data()));
   }
   return out;
 }
@@ -190,7 +222,14 @@ WZ_API int64_t wz_schema_json(int64_t handle, char *out, size_t cap) {
       if (i) json << ",";
       json << "\"" << EscapeJson(cached->dim_names[i]) << "\"";
     }
-    json << "]}";
+    json << "],\"attrs\":{";
+    bool first_attr = true;
+    for (const auto &kv : ReadStringAttrs(entry.path().string())) {
+      if (!first_attr) json << ",";
+      first_attr = false;
+      json << "\"" << EscapeJson(kv.first) << "\":\"" << EscapeJson(kv.second) << "\"";
+    }
+    json << "}}";
   }
   json << "],\"time_units\":\""
        << EscapeJson(ReadStringAttr(session.group_path + "/time", "units")) << "\"}";

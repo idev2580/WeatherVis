@@ -18,6 +18,9 @@ public partial class VisualizationPanel : GridContainer
 
     private AppState? _state;
 
+    /// <summary>GPU textures shared by all cells (one upload per channel, A-13).</summary>
+    public ChannelTextureCache Textures { get; } = new();
+
     public override void _Ready() => Rebuild();
 
     public override void _ExitTree()
@@ -42,7 +45,7 @@ public partial class VisualizationPanel : GridContainer
     {
         foreach (var child in GetChildren())
         {
-            RemoveChild(child);
+            RemoveChild(child); // _ExitTree releases the cell's shared texture
             child.QueueFree();
         }
         if (_state is null) return;
@@ -51,7 +54,7 @@ public partial class VisualizationPanel : GridContainer
         {
             var viz = CellScene.Instantiate<Visualization>();
             AddChild(viz);
-            viz.Bind(_state, cell);
+            viz.Bind(_state, cell, Textures);
         }
     }
 }

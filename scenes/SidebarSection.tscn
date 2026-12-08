@@ -1,6 +1,45 @@
-[gd_scene load_steps=2 format=3]
+[gd_scene load_steps=5 format=3]
 
-[sub_resource type="StyleBoxFlat" id="Style_section"]
+[sub_resource type="StyleBoxFlat" id="Style_body"]
+bg_color = Color(0.105, 0.125, 0.16, 1)
+border_width_left = 1
+border_width_right = 1
+border_width_bottom = 1
+border_color = Color(0.24, 0.29, 0.36, 1)
+corner_radius_bottom_right = 8
+corner_radius_bottom_left = 8
+
+[sub_resource type="StyleBoxFlat" id="Style_title"]
+content_margin_left = 12.0
+content_margin_top = 8.0
+content_margin_right = 12.0
+content_margin_bottom = 8.0
+bg_color = Color(0.105, 0.125, 0.16, 1)
+border_width_left = 1
+border_width_top = 1
+border_width_right = 1
+border_color = Color(0.24, 0.29, 0.36, 1)
+corner_radius_top_left = 8
+corner_radius_top_right = 8
+
+[sub_resource type="StyleBoxFlat" id="Style_title_hover"]
+content_margin_left = 12.0
+content_margin_top = 8.0
+content_margin_right = 12.0
+content_margin_bottom = 8.0
+bg_color = Color(0.135, 0.16, 0.205, 1)
+border_width_left = 1
+border_width_top = 1
+border_width_right = 1
+border_color = Color(0.24, 0.29, 0.36, 1)
+corner_radius_top_left = 8
+corner_radius_top_right = 8
+
+[sub_resource type="StyleBoxFlat" id="Style_title_folded"]
+content_margin_left = 12.0
+content_margin_top = 8.0
+content_margin_right = 12.0
+content_margin_bottom = 8.0
 bg_color = Color(0.105, 0.125, 0.16, 1)
 border_width_left = 1
 border_width_top = 1
@@ -9,19 +48,29 @@ border_width_bottom = 1
 border_color = Color(0.24, 0.29, 0.36, 1)
 corner_radius_top_left = 8
 corner_radius_top_right = 8
-corner_radius_bottom_left = 8
 corner_radius_bottom_right = 8
+corner_radius_bottom_left = 8
 
-[node name="SidebarSection" type="PanelContainer"]
+[node name="SidebarSection" type="FoldableContainer"]
 layout_mode = 2
 size_flags_horizontal = 3
-theme_override_styles/panel = SubResource("Style_section")
+tooltip_text = "Click the title to fold or unfold this section."
+theme_override_colors/font_color = Color(0.72, 0.83, 1, 1)
+theme_override_colors/hover_font_color = Color(0.85, 0.91, 1, 1)
+theme_override_colors/collapsed_font_color = Color(0.72, 0.83, 1, 1)
+theme_override_font_sizes/font_size = 18
+theme_override_styles/panel = SubResource("Style_body")
+theme_override_styles/title_panel = SubResource("Style_title")
+theme_override_styles/title_hover_panel = SubResource("Style_title_hover")
+theme_override_styles/title_collapsed_panel = SubResource("Style_title_folded")
+theme_override_styles/title_collapsed_hover_panel = SubResource("Style_title_hover")
+title = "Section"
 
 [node name="Padding" type="MarginContainer" parent="."]
 layout_mode = 2
 theme_override_constants/margin_left = 12
 theme_override_constants/margin_right = 12
-theme_override_constants/margin_top = 12
+theme_override_constants/margin_top = 4
 theme_override_constants/margin_bottom = 12
 
 [node name="Content" type="VBoxContainer" parent="Padding"]

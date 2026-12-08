@@ -1,0 +1,57 @@
+[gd_scene load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://scripts/UI/LoadingPopup.cs" id="1_popup"]
+[ext_resource type="Script" path="res://scripts/UI/Spinner.cs" id="2_spinner"]
+
+[node name="LoadingPopup" type="Window"]
+title = "Working…"
+initial_position = 2
+size = Vector2i(460, 150)
+visible = false
+transient = true
+exclusive = true
+unresizable = true
+script = ExtResource("1_popup")
+
+[node name="Margin" type="MarginContainer" parent="."]
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+theme_override_constants/margin_left = 16
+theme_override_constants/margin_top = 14
+theme_override_constants/margin_right = 16
+theme_override_constants/margin_bottom = 14
+
+[node name="Box" type="VBoxContainer" parent="Margin"]
+layout_mode = 2
+theme_override_constants/separation = 10
+
+[node name="StatusRow" type="HBoxContainer" parent="Margin/Box"]
+layout_mode = 2
+theme_override_constants/separation = 12
+
+[node name="Spinner" type="Control" parent="Margin/Box/StatusRow"]
+custom_minimum_size = Vector2(28, 28)
+layout_mode = 2
+script = ExtResource("2_spinner")
+
+[node name="StageLabel" type="Label" parent="Margin/Box/StatusRow"]
+layout_mode = 2
+size_flags_horizontal = 3
+text = "Working…"
+text_overrun_behavior = 3
+
+[node name="ProgressBar" type="ProgressBar" parent="Margin/Box"]
+layout_mode = 2
+max_value = 1.0
+step = 0.001
+
+[node name="ButtonRow" type="HBoxContainer" parent="Margin/Box"]
+layout_mode = 2
+alignment = 2
+
+[node name="CancelButton" type="Button" parent="Margin/Box/ButtonRow"]
+layout_mode = 2
+text = "Cancel"

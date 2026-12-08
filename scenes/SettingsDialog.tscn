@@ -13,7 +13,7 @@ layout_mode = 2
 
 [node name="CacheHeader" type="Label" parent="Main"]
 layout_mode = 2
-text = "Derived-value cache (saved at load finalize)"
+text = "Derived-value cache on disk"
 
 [node name="PathRow" type="HBoxContainer" parent="Main"]
 layout_mode = 2
@@ -42,6 +42,34 @@ text = "Apply path"
 [node name="ClearButton" type="Button" parent="Main/CacheButtons"]
 layout_mode = 2
 text = "Clear cache"
+
+[node name="MemorySep" type="HSeparator" parent="Main"]
+layout_mode = 2
+
+[node name="MemoryHeader" type="Label" parent="Main"]
+layout_mode = 2
+text = "Channel data in memory"
+
+[node name="MemoryRow" type="HBoxContainer" parent="Main"]
+layout_mode = 2
+
+[node name="MemoryLabel" type="Label" parent="Main/MemoryRow"]
+layout_mode = 2
+size_flags_horizontal = 3
+text = "Keep unused data up to (GB)"
+tooltip_text = "Data no cell shows is kept for reuse until this limit, oldest first out. Data a cell shows is always kept."
+
+[node name="MemorySpin" type="SpinBox" parent="Main/MemoryRow"]
+custom_minimum_size = Vector2(120, 0)
+layout_mode = 2
+min_value = 0.25
+max_value = 4096.0
+step = 0.25
+value = 4.0
+
+[node name="MemoryStats" type="Label" parent="Main"]
+layout_mode = 2
+text = "-"
 
 [node name="Sep" type="HSeparator" parent="Main"]
 layout_mode = 2

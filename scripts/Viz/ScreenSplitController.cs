@@ -6,7 +6,8 @@ namespace WeatherVisGodot.Viz;
 
 /// <summary>
 /// Left-panel split + projection control (SPEC: ScreenSplitController).
-/// The split grid is rows × cols by direct numeric entry (A-3); the earth
+/// The split grid is rows × cols, entered on one line (A-3) or picked on a
+/// Word-style 4×4 grid (item 5, A-18), both kept in sync; the earth
 /// projection is one shared choice for all cells (A-7). Both live here so
 /// VisualizationConfigurationPanel keeps a single configuration block.
 /// Owns no state: every gesture forwards to <see cref="AppState"/>.
@@ -28,11 +29,23 @@ public partial class ScreenSplitController : VBoxContainer
     private SpinBox _rowsSpin = null!;
     private SpinBox _colsSpin = null!;
     private OptionButton _projectionOption = null!;
+    private Button _gridButton = null!;
+    private UI.SplitGridPicker _picker = null!;
+
+    /// <summary>The grid picker (smoke tests drive it).</summary>
+    public UI.SplitGridPicker Picker => _picker;
 
     public override void _Ready()
     {
-        _rowsSpin = GetNode<SpinBox>("RowsRow/RowsSpin");
-        _colsSpin = GetNode<SpinBox>("ColsRow/ColsSpin");
+        _rowsSpin = GetNode<SpinBox>("SplitRow/RowsSpin");
+        _colsSpin = GetNode<SpinBox>("SplitRow/ColsSpin");
+        _gridButton = GetNode<Button>("SplitRow/GridButton");
+        _picker = GetNode<UI.SplitGridPicker>("GridPicker");
+        _gridButton.Pressed += () =>
+        {
+            if (_state is not null) _picker.Open(_gridButton, _state.SplitRows, _state.SplitCols);
+        };
+        _picker.Picked += (rows, cols) => _state?.SetSplit(rows, cols);
         _projectionOption = GetNode<OptionButton>("ProjectionRow/ProjectionOption");
 
         for (int i = 0; i < Modes.Length; i++)
