@@ -7,8 +7,11 @@ namespace WeatherVisGodot.Core;
 /// <summary>One level dropdown entry. Value is null for NoLevel.</summary>
 public sealed record LevelItem(int Index, string Label, double? Value);
 
-/// <summary>One derived-value dropdown entry.</summary>
-public sealed record DerivedItem(DerivedKind Kind, int MemberIndex, string Label);
+/// <summary>One derived-kind dropdown entry (A-22: kind only, member is separate).</summary>
+public sealed record DerivedItem(DerivedKind Kind, string Label);
+
+/// <summary>One ensemble-member dropdown entry. Index is a position in MemberIds.</summary>
+public sealed record MemberItem(int Index, string Label);
 
 /// <summary>
 /// Pure-C# option builders + validation for the per-cell dropdowns
@@ -81,37 +84,55 @@ public static class ChannelOptions
             : ds.Variables.Select(v => v.Name).ToList();
     }
 
-    /// <summary>Derived-value dropdown for a dataset id.</summary>
+    /// <summary>
+    /// Derived-kind dropdown for a dataset id (A-22). Members are not listed
+    /// here; see <see cref="BuildMemberItems"/> and <see cref="RequiresMember"/>.
+    /// </summary>
     public static IReadOnlyList<DerivedItem> BuildDerivedItems(AppState state, string datasetId)
     {
         if (datasetId == ChannelSelection.GroundTruthId)
-            return new[] { new DerivedItem(DerivedKind.Raw, ChannelSelection.NoMember, "raw") };
+            return HasGroundTruth(state)
+                ? new[] { new DerivedItem(DerivedKind.Raw, Label(DerivedKind.Raw)) }
+                : Array.Empty<DerivedItem>();
 
         var ds = state.Registry.Datasets.FirstOrDefault(d => d.Id == datasetId);
         if (ds is null || !ds.IsForecast)
             return Array.Empty<DerivedItem>();
 
-        var items = new List<DerivedItem>();
-        if (ds.Kind == DatasetKind.EnsembleForecast)
-        {
-            for (int m = 0; m < ds.MemberIds.Length; m++)
-            {
-                items.Add(new DerivedItem(DerivedKind.Raw, m, $"raw (member {ds.MemberIds[m]})"));
-                items.Add(new DerivedItem(DerivedKind.SquaredError, m,
-                    $"squared_error (member {ds.MemberIds[m]})"));
-            }
-            items.Add(new DerivedItem(DerivedKind.Mean, ChannelSelection.NoMember, "mean"));
-            items.Add(new DerivedItem(DerivedKind.Variance, ChannelSelection.NoMember, "variance"));
-            items.Add(new DerivedItem(DerivedKind.CRPS, ChannelSelection.NoMember, "crps"));
-        }
-        else
-        {
-            items.Add(new DerivedItem(DerivedKind.Raw, ChannelSelection.NoMember, "raw"));
-            items.Add(new DerivedItem(DerivedKind.SquaredError, ChannelSelection.NoMember,
-                "squared_error"));
-        }
-        return items;
+        var kinds = ds.Kind == DatasetKind.EnsembleForecast
+            ? new[] { DerivedKind.Raw, DerivedKind.SquaredError, DerivedKind.Mean,
+                      DerivedKind.Variance, DerivedKind.CRPS }
+            : new[] { DerivedKind.Raw, DerivedKind.SquaredError };
+        return kinds.Select(k => new DerivedItem(k, Label(k))).ToList();
     }
+
+    /// <summary>Ensemble member dropdown (empty for GT and deterministic datasets).</summary>
+    public static IReadOnlyList<MemberItem> BuildMemberItems(AppState state, string datasetId)
+    {
+        var ds = state.Registry.Datasets.FirstOrDefault(d => d.Id == datasetId);
+        if (ds is null || ds.Kind != DatasetKind.EnsembleForecast)
+            return Array.Empty<MemberItem>();
+        return ds.MemberIds.Select((id, i) => new MemberItem(i, $"member {id}")).ToList();
+    }
+
+    /// <summary>True when the derived kind needs a member (ensemble raw / squared_error only).</summary>
+    public static bool RequiresMember(AppState state, string datasetId, DerivedKind kind)
+    {
+        var ds = state.Registry.Datasets.FirstOrDefault(d => d.Id == datasetId);
+        return ds is { Kind: DatasetKind.EnsembleForecast } &&
+            kind is DerivedKind.Raw or DerivedKind.SquaredError;
+    }
+
+    /// <summary>Dropdown/label text for a derived kind.</summary>
+    public static string Label(DerivedKind kind) => kind switch
+    {
+        DerivedKind.Raw => "raw",
+        DerivedKind.SquaredError => "squared_error",
+        DerivedKind.Mean => "mean",
+        DerivedKind.Variance => "variance",
+        DerivedKind.CRPS => "crps",
+        _ => kind.ToString(),
+    };
 
     /// <summary>
     /// One-line channel label for the visualization cell header (A-8):
@@ -158,21 +179,6 @@ public static class ChannelOptions
         return d is not null && sel.MemberIndex >= 0 && sel.MemberIndex < d.MemberIds.Length
             ? d.MemberIds[sel.MemberIndex].ToString()
             : "?";
-    }
-
-    /// <summary>First usable selection (first dataset entry, first variable/level/derived).</summary>
-    public static ChannelSelection? DefaultSelection(AppState state)
-    {
-        var items = BuildDatasetItems(state);
-        if (items.Count == 0) return null;
-        string id = items[0].Id;
-        string? var = BuildVarItems(state, id).FirstOrDefault();
-        if (var is null) return null;
-        var levels = BuildLevelItems(state, id, var);
-        var derived = BuildDerivedItems(state, id);
-        if (derived.Count == 0) return null;
-        var d0 = derived[0];
-        return new ChannelSelection(id, levels[0].Index, var, d0.Kind, d0.MemberIndex);
     }
 
     /// <summary>SPEC selection rules (incl. "member required" for ensemble raw/sqerr).</summary>

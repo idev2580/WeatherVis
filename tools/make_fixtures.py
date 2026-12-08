@@ -72,6 +72,8 @@ def make_gt(path):
 def make_forecast(path, ensemble):
     g = zarr.open_group(path, mode="w")
     write_coords(g)
+    # Lets the app's ConventionDetector recognize the valid-time convention.
+    g["time"].attrs["long_name"] = "valid time"
     g.create_dataset("level", data=LEVELS, chunks=(len(LEVELS),))
     g["level"].attrs["_ARRAY_DIMENSIONS"] = ["level"]
     g.create_dataset("prediction_timedelta", data=LEADS, chunks=(len(LEADS),))

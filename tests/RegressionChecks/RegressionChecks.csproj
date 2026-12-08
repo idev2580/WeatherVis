@@ -16,14 +16,23 @@
     <Compile Include="../../scripts/Core/IZarrReader.cs" />
     <Compile Include="../../scripts/Core/ZarrBridgeMock.cs" />
     <Compile Include="../../scripts/Core/LoadPlanner.cs" />
-    <Compile Include="../../scripts/Core/DataCache.cs" />
+    <Compile Include="../../scripts/Core/SliceReader.cs" />
+    <Compile Include="../../scripts/Core/ChannelStore.cs" />
+    <Compile Include="../../scripts/Core/ChannelLoader.cs" />
+    <Compile Include="../../scripts/Core/ChannelView.cs" />
+    <Compile Include="../../scripts/Core/DerivedCompute.cs" />
+    <Compile Include="../../scripts/Core/DerivedDiskCache.cs" />
     <Compile Include="../../scripts/Core/TimeUtils.cs" />
     <Compile Include="../../scripts/Core/PlaybackState.cs" />
     <Compile Include="../../scripts/Core/AppState.cs" />
     <Compile Include="../../scripts/Core/ChannelSelection.cs" />
     <Compile Include="../../scripts/Core/ChannelOptions.cs" />
+    <Compile Include="../../scripts/Core/ChannelDraft.cs" />
+    <Compile Include="../../scripts/Core/ConventionDetector.cs" />
+    <Compile Include="../../scripts/Core/JobProgress.cs" />
     <Compile Include="../../scripts/Core/DerivedMetrics.cs" />
     <Compile Include="../../scripts/Core/CacheStore.cs" />
+    <Compile Include="../../scripts/Core/ConservativeRegridder.cs" />
     <Compile Include="../../scripts/Viz/EarthProjection.cs" />
     <Compile Include="../../scripts/Viz/HoverProbe.cs" />
     <Compile Include="*.cs" Exclude="RegressionChecks.csproj" />

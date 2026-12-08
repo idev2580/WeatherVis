@@ -6,8 +6,7 @@ namespace WeatherVisGodot.Core;
 /// Hover readout math (SPEC optimization policy 1): view UV → lat/lon via
 /// <see cref="EarthProjection.TryInverse"/> → nearest grid value with
 /// <see cref="EarthProjection.TryGridIndex"/>. Pure C# (no Godot dependency)
-/// so the regression harness checks it against direct
-/// <see cref="DataCache"/> reads; <c>Visualization</c> only formats the result.
+/// so the regression harness checks it against direct slice reads; <c>Visualization</c> only formats the result.
 /// </summary>
 public static class HoverProbe
 {
@@ -41,7 +40,7 @@ public static class HoverProbe
     /// NaN) return true with a NaN value so the caller can show "no data".
     /// </summary>
     public static bool TryProbe(EarthProjectionMode mode, double u, double v,
-        double aspect, GridGeometry g, float[] grid,
+        double aspect, GridGeometry g, ReadOnlySpan<float> grid,
         out double latDeg, out double lonDeg, out float value,
         double sphereYaw = 0, double spherePitch = 0, double sphereDistance = EarthProjection.SphereCamDist)
     {
@@ -57,7 +56,8 @@ public static class HoverProbe
                 g.LatFirst, g.LatInvStep, g.H, g.LonFirst, g.LonInvStep, g.W,
                 out int la, out int lo))
             return true; // valid position, no cell (polar cap → gray)
-        value = grid[la * g.W + lo];
+        int cell = la * g.W + lo;
+        value = cell < grid.Length ? grid[cell] : float.NaN;
         return true;
     }
 }

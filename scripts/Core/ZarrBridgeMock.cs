@@ -31,9 +31,14 @@ public sealed class ZarrBridgeMock : IZarrReader
         ThrowIfDisposed();
         _ensemble = groupPath.Contains("ensemble", StringComparison.OrdinalIgnoreCase);
         bool isGt = groupPath.Contains("gt", StringComparison.OrdinalIgnoreCase);
+        // Forecast fixtures store the valid time in `time` (forecast =
+        // GT(time) + 0.1*lead) and say so, like data/samples/mini_*.zarr.
+        var timeAttrs = isGt
+            ? null
+            : new Dictionary<string, string> { ["long_name"] = "valid time" };
         var arrays = new List<ZarrArraySchema>
         {
-            new("time", "int64", new long[] { Time.Length }, new[] { "time" }),
+            new("time", "int64", new long[] { Time.Length }, new[] { "time" }, timeAttrs),
             new("latitude", "float64", new long[] { Latitude.Length }, new[] { "latitude" }),
             new("longitude", "float64", new long[] { Longitude.Length }, new[] { "longitude" }),
             new("level", "int32", new long[] { Levels.Length }, new[] { "level" }),

@@ -4,6 +4,7 @@
 
 [node name="ImportDialog" type="AcceptDialog"]
 title = "Import Dataset"
+min_size = Vector2i(560, 0)
 script = ExtResource("1_import")
 
 [node name="Main" type="VBoxContainer" parent="."]
@@ -22,19 +23,33 @@ layout_mode = 2
 text = "Browse..."
 
 [node name="ConventionRow" type="HBoxContainer" parent="Main"]
+visible = false
 layout_mode = 2
 
 [node name="ConventionLabel" type="Label" parent="Main/ConventionRow"]
 layout_mode = 2
-text = "Time convention: "
+size_flags_vertical = 0
+text = "Time convention:"
 
-[node name="ConventionOption" type="OptionButton" parent="Main/ConventionRow"]
+[node name="DetectedLabel" type="Label" parent="Main/ConventionRow"]
+custom_minimum_size = Vector2(360, 0)
 layout_mode = 2
 size_flags_horizontal = 3
+text = "—"
+autowrap_mode = 2
+
+[node name="ConventionFold" type="FoldableContainer" parent="Main"]
+visible = false
+layout_mode = 2
+folded = true
+title = "Change time convention"
+
+[node name="ConventionOption" type="OptionButton" parent="Main/ConventionFold"]
+layout_mode = 2
 
 [node name="EnsembleRow" type="HBoxContainer" parent="Main"]
-layout_mode = 2
 visible = false
+layout_mode = 2
 
 [node name="EnsembleLabel" type="Label" parent="Main/EnsembleRow"]
 layout_mode = 2

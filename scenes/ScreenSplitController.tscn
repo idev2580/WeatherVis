@@ -1,49 +1,49 @@
-[gd_scene load_steps=2 format=3]
+[gd_scene load_steps=3 format=3]
 
 [ext_resource type="Script" path="res://scripts/Viz/ScreenSplitController.cs" id="1_split"]
+[ext_resource type="PackedScene" path="res://scenes/SplitGridPicker.tscn" id="2_picker"]
 
 [node name="ScreenSplitController" type="VBoxContainer"]
 script = ExtResource("1_split")
 
-[node name="HeaderLabel" type="Label" parent="."]
+[node name="SplitRow" type="HBoxContainer" parent="."]
 layout_mode = 2
-theme_override_font_sizes/font_size = 18
-theme_override_colors/font_color = Color(0.72, 0.83, 1, 1)
-text = "03  Screen Split"
+theme_override_constants/separation = 6
 
-[node name="RowsRow" type="HBoxContainer" parent="."]
-layout_mode = 2
-
-[node name="RowsLabel" type="Label" parent="RowsRow"]
+[node name="SplitLabel" type="Label" parent="SplitRow"]
 custom_minimum_size = Vector2(80, 0)
 layout_mode = 2
-text = "Rows"
+text = "Split"
 
-[node name="RowsSpin" type="SpinBox" parent="RowsRow"]
+[node name="RowsSpin" type="SpinBox" parent="SplitRow"]
 layout_mode = 2
 size_flags_horizontal = 3
+tooltip_text = "Rows"
 min_value = 1.0
 max_value = 4.0
 step = 1.0
 update_on_text_changed = true
 value = 1.0
 
-[node name="ColsRow" type="HBoxContainer" parent="."]
+[node name="TimesLabel" type="Label" parent="SplitRow"]
 layout_mode = 2
+text = "×"
 
-[node name="ColsLabel" type="Label" parent="ColsRow"]
-custom_minimum_size = Vector2(80, 0)
-layout_mode = 2
-text = "Columns"
-
-[node name="ColsSpin" type="SpinBox" parent="ColsRow"]
+[node name="ColsSpin" type="SpinBox" parent="SplitRow"]
 layout_mode = 2
 size_flags_horizontal = 3
+tooltip_text = "Columns"
 min_value = 1.0
 max_value = 4.0
 step = 1.0
 update_on_text_changed = true
 value = 1.0
+
+[node name="GridButton" type="Button" parent="SplitRow"]
+custom_minimum_size = Vector2(34, 0)
+layout_mode = 2
+tooltip_text = "Pick rows × columns on a grid"
+text = "▦"
 
 [node name="ProjectionRow" type="HBoxContainer" parent="."]
 layout_mode = 2
@@ -57,3 +57,6 @@ text = "Projection"
 layout_mode = 2
 size_flags_horizontal = 3
 clip_text = true
+
+[node name="GridPicker" parent="." instance=ExtResource("2_picker")]
+visible = false

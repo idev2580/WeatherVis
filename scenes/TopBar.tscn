@@ -1,8 +1,34 @@
-[gd_scene load_steps=2 format=3]
+[gd_scene load_steps=11 format=3]
 
 [ext_resource type="Script" path="res://scripts/UI/TopBar.cs" id="1_topbar"]
+[ext_resource type="Script" path="res://scripts/UI/TimeAxisBar.cs" id="2_timeline"]
+[ext_resource type="Texture2D" path="res://assets/icons/first.svg" id="3_first"]
+[ext_resource type="Texture2D" path="res://assets/icons/prev.svg" id="4_prev"]
+[ext_resource type="Texture2D" path="res://assets/icons/play.svg" id="5_play"]
+[ext_resource type="Texture2D" path="res://assets/icons/next.svg" id="6_next"]
+[ext_resource type="Texture2D" path="res://assets/icons/last.svg" id="7_last"]
+[ext_resource type="Texture2D" path="res://assets/icons/repeat.svg" id="8_repeat"]
+
+[sub_resource type="StyleBoxFlat" id="Style_player"]
+content_margin_left = 8.0
+content_margin_top = 4.0
+content_margin_right = 8.0
+content_margin_bottom = 4.0
+bg_color = Color(0.09, 0.105, 0.135, 1)
+
+[sub_resource type="StyleBoxFlat" id="Style_repeat_on"]
+content_margin_left = 6.0
+content_margin_top = 4.0
+content_margin_right = 6.0
+content_margin_bottom = 4.0
+bg_color = Color(0.22, 0.36, 0.58, 1)
+corner_radius_top_left = 4
+corner_radius_top_right = 4
+corner_radius_bottom_right = 4
+corner_radius_bottom_left = 4
 
 [node name="TopBar" type="VBoxContainer"]
+theme_override_constants/separation = 0
 script = ExtResource("1_topbar")
 
 [node name="MenuRow" type="HBoxContainer" parent="."]
@@ -21,72 +47,156 @@ text = "Settings"
 layout_mode = 2
 text = "Help"
 
-[node name="PlaybackRow" type="HBoxContainer" parent="."]
+[node name="Player" type="PanelContainer" parent="."]
 layout_mode = 2
+theme_override_styles/panel = SubResource("Style_player")
 
-[node name="FirstButton" type="Button" parent="PlaybackRow"]
+[node name="Box" type="VBoxContainer" parent="Player"]
 layout_mode = 2
-text = "First"
-tooltip_text = "Go to first frame"
+theme_override_constants/separation = 2
 
-[node name="PrevButton" type="Button" parent="PlaybackRow"]
+[node name="PlayerRow" type="HBoxContainer" parent="Player/Box"]
 layout_mode = 2
-text = "Prev"
-tooltip_text = "Go to previous frame"
+theme_override_constants/separation = 6
 
-[node name="PlayButton" type="Button" parent="PlaybackRow"]
+[node name="ControlButtons" type="HBoxContainer" parent="Player/Box/PlayerRow"]
 layout_mode = 2
-text = "Play"
-tooltip_text = "Play / pause"
+theme_override_constants/separation = 2
 
-[node name="NextButton" type="Button" parent="PlaybackRow"]
+[node name="FirstButton" type="Button" parent="Player/Box/PlayerRow/ControlButtons"]
+custom_minimum_size = Vector2(34, 30)
 layout_mode = 2
-text = "Next"
-tooltip_text = "Go to next frame"
+tooltip_text = "First frame (Home)"
+icon = ExtResource("3_first")
+flat = true
+icon_alignment = 1
 
-[node name="LastButton" type="Button" parent="PlaybackRow"]
+[node name="PrevButton" type="Button" parent="Player/Box/PlayerRow/ControlButtons"]
+custom_minimum_size = Vector2(34, 30)
 layout_mode = 2
-text = "Last"
-tooltip_text = "Go to last frame"
+tooltip_text = "Previous frame (←)"
+icon = ExtResource("4_prev")
+flat = true
+icon_alignment = 1
 
-[node name="RepeatButton" type="Button" parent="PlaybackRow"]
+[node name="PlayButton" type="Button" parent="Player/Box/PlayerRow/ControlButtons"]
+custom_minimum_size = Vector2(40, 30)
 layout_mode = 2
+tooltip_text = "Play / pause (Space)"
+icon = ExtResource("5_play")
+flat = true
+icon_alignment = 1
+
+[node name="NextButton" type="Button" parent="Player/Box/PlayerRow/ControlButtons"]
+custom_minimum_size = Vector2(34, 30)
+layout_mode = 2
+tooltip_text = "Next frame (→)"
+icon = ExtResource("6_next")
+flat = true
+icon_alignment = 1
+
+[node name="LastButton" type="Button" parent="Player/Box/PlayerRow/ControlButtons"]
+custom_minimum_size = Vector2(34, 30)
+layout_mode = 2
+tooltip_text = "Last frame (End)"
+icon = ExtResource("7_last")
+flat = true
+icon_alignment = 1
+
+[node name="RepeatButton" type="Button" parent="Player/Box/PlayerRow/ControlButtons"]
+custom_minimum_size = Vector2(34, 30)
+layout_mode = 2
+tooltip_text = "Repeat (R)"
+theme_override_styles/pressed = SubResource("Style_repeat_on")
+theme_override_styles/hover_pressed = SubResource("Style_repeat_on")
 toggle_mode = true
-text = "Repeat"
-tooltip_text = "Loop playback"
+icon = ExtResource("8_repeat")
+flat = true
+icon_alignment = 1
 
-[node name="LeadLabel" type="Label" parent="PlaybackRow"]
+[node name="ModeButton" type="Button" parent="Player/Box/PlayerRow/ControlButtons"]
+custom_minimum_size = Vector2(96, 30)
 layout_mode = 2
-text = "Lead (h):"
+tooltip_text = "Forecast fixed: play one forecast from its first lead (the Init bar stays).
+Lead fixed: every time shows the forecast issued N hours earlier (both bars move together).
+Switching reloads the data."
+toggle_mode = true
+text = "Forecast fixed"
 
-[node name="LeadOption" type="OptionButton" parent="PlaybackRow"]
+[node name="LeadValueLabel" type="Label" parent="Player/Box/PlayerRow/ControlButtons"]
+custom_minimum_size = Vector2(64, 0)
 layout_mode = 2
-tooltip_text = "Prediction lead time to display (loaded range only)"
+tooltip_text = "Lead = current time − init time"
+text = "+0h"
 
-[node name="InfoRow" type="HBoxContainer" parent="."]
+[node name="Sep" type="VSeparator" parent="Player/Box/PlayerRow"]
 layout_mode = 2
 
-[node name="FrameIndexLabel" type="Label" parent="InfoRow"]
+[node name="ControlInfo" type="HBoxContainer" parent="Player/Box/PlayerRow"]
 layout_mode = 2
 size_flags_horizontal = 3
-text = "Frame -/-"
+theme_override_constants/separation = 6
 
-[node name="FrameTimeLabel" type="Label" parent="InfoRow"]
+[node name="FrameEdit" type="LineEdit" parent="Player/Box/PlayerRow/ControlInfo"]
+custom_minimum_size = Vector2(56, 0)
 layout_mode = 2
-size_flags_horizontal = 3
+tooltip_text = "Current frame (type a number and press Enter)"
+alignment = 2
+select_all_on_focus = true
+
+[node name="FrameCountLabel" type="Label" parent="Player/Box/PlayerRow/ControlInfo"]
+custom_minimum_size = Vector2(52, 0)
+layout_mode = 2
+text = "/ -"
+
+[node name="FrameTimeLabel" type="Label" parent="Player/Box/PlayerRow/ControlInfo"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.85, 0.91, 1, 1)
+theme_override_font_sizes/font_size = 17
 text = "-"
 
-[node name="TimeSliderRow" type="HBoxContainer" parent="."]
-layout_mode = 2
-
-[node name="TimeSlider" type="HSlider" parent="TimeSliderRow"]
+[node name="InitTimeLabel" type="Label" parent="Player/Box/PlayerRow/ControlInfo"]
 layout_mode = 2
 size_flags_horizontal = 3
-min_value = 0.0
-max_value = 0.0
-step = 1.0
+theme_override_colors/font_color = Color(1, 0.8, 0.5, 1)
+tooltip_text = "Forecast init time (last observation the forecast starts from)"
+text = ""
 
-[node name="FrameEdit" type="LineEdit" parent="TimeSliderRow"]
-custom_minimum_size = Vector2(90, 0)
+[node name="SpeedLabel" type="Label" parent="Player/Box/PlayerRow"]
 layout_mode = 2
-placeholder_text = "frame #"
+text = "Speed"
+
+[node name="SpeedOption" type="OptionButton" parent="Player/Box/PlayerRow"]
+layout_mode = 2
+tooltip_text = "Playback speed (frames per second)"
+
+[node name="ValidRow" type="HBoxContainer" parent="Player/Box"]
+layout_mode = 2
+
+[node name="ValidLabel" type="Label" parent="Player/Box/ValidRow"]
+custom_minimum_size = Vector2(44, 0)
+layout_mode = 2
+tooltip_text = "Current time (ground truth and forecast field)"
+text = "Valid"
+
+[node name="ValidBar" type="Control" parent="Player/Box/ValidRow"]
+custom_minimum_size = Vector2(0, 22)
+layout_mode = 2
+size_flags_horizontal = 3
+script = ExtResource("2_timeline")
+
+[node name="InitRow" type="HBoxContainer" parent="Player/Box"]
+layout_mode = 2
+
+[node name="InitLabel" type="Label" parent="Player/Box/InitRow"]
+custom_minimum_size = Vector2(44, 0)
+layout_mode = 2
+theme_override_colors/font_color = Color(1, 0.8, 0.5, 1)
+tooltip_text = "Init time: the last observation the forecast starts from"
+text = "Init"
+
+[node name="InitBar" type="Control" parent="Player/Box/InitRow"]
+custom_minimum_size = Vector2(0, 22)
+layout_mode = 2
+size_flags_horizontal = 3
+script = ExtResource("2_timeline")

@@ -181,10 +181,15 @@ public sealed class NativeZarrReader : IZarrReader
             foreach (var s in el.GetProperty("shape").EnumerateArray()) shape.Add(s.GetInt64());
             var dims = new List<string>();
             foreach (var d in el.GetProperty("dims").EnumerateArray()) dims.Add(d.GetString() ?? "?");
+            var attrs = new Dictionary<string, string>();
+            if (el.TryGetProperty("attrs", out var attrsEl) && attrsEl.ValueKind == JsonValueKind.Object)
+                foreach (var kv in attrsEl.EnumerateObject())
+                    if (kv.Value.ValueKind == JsonValueKind.String)
+                        attrs[kv.Name] = kv.Value.GetString() ?? string.Empty;
             arrays.Add(new ZarrArraySchema(
                 el.GetProperty("name").GetString() ?? "?",
                 el.GetProperty("dtype").GetString() ?? "?",
-                shape.ToArray(), dims.ToArray()));
+                shape.ToArray(), dims.ToArray(), attrs));
         }
         string timeUnits = string.Empty;
         if (doc.RootElement.TryGetProperty("time_units", out var unitsEl) &&

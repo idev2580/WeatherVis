@@ -5,10 +5,12 @@ using WeatherVisGodot.Core;
 namespace WeatherVisGodot.UI;
 
 /// <summary>
-/// Import dialog: zarr path picker, Init/Valid-time convention choice, and
-/// the ensemble member dim selector (shown only when candidates exist).
-/// Probes the store on path change; the actual import runs in
-/// <see cref="DatasetListPanel"/> via <see cref="ImportConfirmed"/>.
+/// Import dialog: zarr path picker, the detected Init/Valid-time convention
+/// (A-16: detected from the store, "estimated" when no clue was found, and
+/// changeable in a folded section), and the ensemble member dim selector
+/// (shown only when candidates exist). Probes the store on path change; the
+/// actual import runs in <see cref="DatasetListPanel"/> via
+/// <see cref="ImportConfirmed"/>.
 /// </summary>
 public partial class ImportDialog : AcceptDialog
 {
@@ -19,15 +21,25 @@ public partial class ImportDialog : AcceptDialog
     private Func<IZarrReader> _readerFactory = () => new ZarrBridgeMock();
 
     private LineEdit _pathEdit = null!;
+    private HBoxContainer _conventionRow = null!;
+    private Label _detectedLabel = null!;
+    private FoldableContainer _conventionFold = null!;
     private OptionButton _conventionOption = null!;
+    private ConventionGuess? _guess;
+    private string? _probedPath;
+    private bool _probeOk;
+    private bool _settingConvention;
     private HBoxContainer _ensembleRow = null!;
     private OptionButton _ensembleOption = null!;
     private Label _errorLabel = null!;
     private FileDialog _fileDialog = null!;
 
-    public void Setup(Func<IZarrReader> readerFactory)
+    private JobRunner? _jobs;
+
+    public void Setup(Func<IZarrReader> readerFactory, JobRunner? jobs = null)
     {
         _readerFactory = readerFactory;
+        _jobs = jobs;
     }
 
     public override void _Ready()
@@ -35,7 +47,10 @@ public partial class ImportDialog : AcceptDialog
         GetOkButton().Hide();
 
         _pathEdit = GetNode<LineEdit>("Main/PathRow/PathEdit");
-        _conventionOption = GetNode<OptionButton>("Main/ConventionRow/ConventionOption");
+        _conventionRow = GetNode<HBoxContainer>("Main/ConventionRow");
+        _detectedLabel = GetNode<Label>("Main/ConventionRow/DetectedLabel");
+        _conventionFold = GetNode<FoldableContainer>("Main/ConventionFold");
+        _conventionOption = GetNode<OptionButton>("Main/ConventionFold/ConventionOption");
         _ensembleRow = GetNode<HBoxContainer>("Main/EnsembleRow");
         _ensembleOption = GetNode<OptionButton>("Main/EnsembleRow/EnsembleOption");
         _errorLabel = GetNode<Label>("Main/ErrorLabel");
@@ -43,11 +58,12 @@ public partial class ImportDialog : AcceptDialog
 
         _conventionOption.AddItem("Valid-time (time = valid)", 0);
         _conventionOption.AddItem("Init-time (valid = time + leadtime)", 1);
+        _conventionOption.ItemSelected += _ => OnConventionPicked();
 
         var browse = GetNode<Button>("Main/PathRow/BrowseButton");
         browse.Pressed += () => _fileDialog.PopupCentered();
         _fileDialog.DirSelected += OnDirSelected;
-        _pathEdit.TextSubmitted += _ => ProbePath();
+        _pathEdit.TextSubmitted += text => _ = ProbePath();
 
         var importButton = new Button { Text = "Import" };
         var cancelButton = new Button { Text = "Cancel" };
@@ -67,19 +83,35 @@ public partial class ImportDialog : AcceptDialog
     private void OnDirSelected(string dir)
     {
         _pathEdit.Text = dir;
-        ProbePath();
+        _ = ProbePath();
     }
 
-    private void ProbePath()
+    /// <summary>
+    /// Opens the store on a worker (A-15), then shows the detected convention
+    /// and ensemble candidates. Returns when the result is displayed.
+    /// </summary>
+    private async Task ProbePath()
     {
         _errorLabel.Text = "";
         _ensembleRow.Visible = false;
+        _conventionRow.Visible = false;
+        _conventionFold.Visible = false;
+        _guess = null;
         string path = _pathEdit.Text.Trim();
+        _probedPath = path;
+        _probeOk = false;
         if (string.IsNullOrEmpty(path)) return;
         try
         {
-            using var reader = _readerFactory();
-            var schema = reader.Open(path);
+            var factory = _readerFactory;
+            var schema = await JobRunner.Run(_jobs, "Opening store", "Reading store metadata",
+                (ct, progress) =>
+                {
+                    using var reader = factory();
+                    return reader.Open(path);
+                }, this);
+            if (path != _pathEdit.Text.Trim()) return; // path changed meanwhile
+            ShowConvention(schema);
             var candidates = DatasetRegistry.FindEnsembleCandidates(schema);
             if (candidates.Count > 0)
             {
@@ -98,10 +130,49 @@ public partial class ImportDialog : AcceptDialog
         catch (Exception e)
         {
             ShowError($"Cannot open store: {e.Message}");
+            return;
         }
+        _probeOk = true;
     }
 
-    private void OnImportPressed()
+    /// <summary>
+    /// Shows the detected convention (forecasts only; GT time is always the
+    /// valid time) and preselects it in the folded override.
+    /// </summary>
+    private void ShowConvention(ZarrStoreSchema schema)
+    {
+        if (!DatasetRegistry.IsForecastSchema(schema)) return;
+        _guess = ConventionDetector.Detect(schema);
+        _settingConvention = true;
+        _conventionOption.Selected = _guess.Convention == TimeConvention.InitTime ? 1 : 0;
+        _settingConvention = false;
+        _conventionRow.Visible = true;
+        _conventionFold.Visible = true;
+        _conventionFold.Folded = true;
+        _detectedLabel.Text = DescribeGuess(_guess);
+    }
+
+    private static string DescribeGuess(ConventionGuess g)
+    {
+        string name = g.Convention == TimeConvention.InitTime ? "Init-time" : "Valid-time";
+        return g.Confident
+            ? $"{name} (detected: {g.Reason})"
+            : $"{name} (estimated: {g.Reason})";
+    }
+
+    private void OnConventionPicked()
+    {
+        if (_settingConvention || _guess is null) return;
+        var picked = SelectedConvention();
+        _detectedLabel.Text = picked == _guess.Convention
+            ? DescribeGuess(_guess)
+            : (picked == TimeConvention.InitTime ? "Init-time" : "Valid-time") + " (set manually)";
+    }
+
+    private TimeConvention SelectedConvention() =>
+        _conventionOption.Selected == 1 ? TimeConvention.InitTime : TimeConvention.ValidTime;
+
+    private async void OnImportPressed()
     {
         string path = _pathEdit.Text.Trim();
         if (string.IsNullOrEmpty(path))
@@ -109,9 +180,11 @@ public partial class ImportDialog : AcceptDialog
             ShowError("Choose a zarr store path first.");
             return;
         }
-        var convention = _conventionOption.Selected == 1
-            ? TimeConvention.InitTime
-            : TimeConvention.ValidTime;
+        // A typed path that was never submitted is probed (and detected) now.
+        if (path != _probedPath) await ProbePath();
+        if (!_probeOk) return;
+        // GT ignores the convention (its time is the valid time).
+        var convention = _guess is null ? TimeConvention.ValidTime : SelectedConvention();
         string ensembleDim = "";
         if (_ensembleRow.Visible)
         {

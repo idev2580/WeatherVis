@@ -8,18 +8,27 @@ namespace WeatherVisGodot.UI;
 
 /// <summary>
 /// Left-panel data selector (SPEC DataSelectorPanel): one selector block per
-/// split cell (block count always equals the split rows × cols, never edited
-/// here). Each block holds the dataset / level / variable / derived dropdowns
-/// for that cell's channel and nothing else: projection is shared by all
-/// cells, frame number is shared by playback. GT datasets appear as one "GT"
-/// entry. Clicking a block selects its cell; the selected block is
-/// highlighted, mirroring the Plan 6 cell border highlight through
-/// <see cref="AppState.SelectedCell"/> (both directions). Owns no state:
-/// every change goes through AppState; the panel only renders.
+/// split cell (block count always equals the split rows × cols). Each block
+/// holds the dataset / variable / level / derived / member dropdowns for that
+/// cell's channel. GT datasets appear as one "GT" entry.
+///
+/// Nothing is selected automatically (A-17): every dropdown starts on a
+/// "— select —" placeholder, and a cell gets a channel only once the user
+/// has picked every field. Fields with exactly one option (NoLevel, GT raw)
+/// fill themselves because there is no choice to make. The partial picks
+/// live in a per-cell <see cref="ChannelDraft"/> held here; the complete
+/// selection goes to <see cref="AppState"/>, which stays the single owner of
+/// what each cell shows. Derived and Member are separate (A-22): Member is
+/// shown for ensemble datasets and enabled only for raw / squared_error.
+///
+/// Clicking a block selects its cell; the selected block is highlighted,
+/// mirroring the cell border highlight through <see cref="AppState.SelectedCell"/>.
 /// Activated after a load (SPEC: selector enabled post-load).
 /// </summary>
 public partial class DataSelectorPanel : VBoxContainer
 {
+    private const string Placeholder = "— select —";
+
     /// <summary>Widgets of one per-cell selector block.</summary>
     private sealed class CellRow
     {
@@ -27,10 +36,11 @@ public partial class DataSelectorPanel : VBoxContainer
         public PanelContainer Root = null!;
         public Button Header = null!;
         public OptionButton Dataset = null!;
-        public OptionButton Level = null!;
         public OptionButton Var = null!;
+        public OptionButton Level = null!;
         public OptionButton Derived = null!;
-        public IReadOnlyList<DerivedItem> DerivedItems = Array.Empty<DerivedItem>();
+        public HBoxContainer MemberRow = null!;
+        public OptionButton Member = null!;
     }
 
     private static readonly StyleBoxFlat HighlightStyle = new()
@@ -57,6 +67,7 @@ public partial class DataSelectorPanel : VBoxContainer
     private VBoxContainer _cellList = null!;
     private Label _statusLabel = null!;
     private readonly List<CellRow> _rows = new();
+    private readonly List<ChannelDraft> _drafts = new();
 
     public override void _Ready()
     {
@@ -65,7 +76,7 @@ public partial class DataSelectorPanel : VBoxContainer
         RefreshAll();
     }
 
-    /// <summary>Shares one <see cref="AppState"/> (Plan 5).</summary>
+    /// <summary>Shares one <see cref="AppState"/>.</summary>
     public void Bind(AppState state)
     {
         if (_appState is not null)
@@ -85,6 +96,10 @@ public partial class DataSelectorPanel : VBoxContainer
         RefreshAll();
     }
 
+    /// <summary>Current draft of a cell (tests and smoke checks read this).</summary>
+    public ChannelDraft DraftOf(int cell) =>
+        cell >= 0 && cell < _drafts.Count ? _drafts[cell] : ChannelDraft.Empty;
+
     private void OnListsChanged(object? sender, EventArgs e)
     {
         if (_refreshQueued) return;
@@ -99,7 +114,7 @@ public partial class DataSelectorPanel : VBoxContainer
             ApplyHighlight(_rows[i], i == _appState.SelectedCell);
     }
 
-    /// <summary>Rebuilds one selector block per split cell from state.</summary>
+    /// <summary>Rebuilds one selector block per split cell from drafts + state.</summary>
     public void RefreshAll()
     {
         if (_cellList is null) return; // _Ready has not run yet.
@@ -111,62 +126,174 @@ public partial class DataSelectorPanel : VBoxContainer
         _rows.Clear();
 
         var state = _appState;
-        if (state is null || state.Playback.FrameCount == 0 || state.CellSelections.Count == 0)
+        if (state is null || state.Playback.FrameCount == 0)
         {
+            _drafts.Clear();
             _statusLabel.Text = "Load data first.";
             return;
         }
 
+        SyncDrafts(state);
         _rebuilding = true;
         try
         {
-            for (int cell = 0; cell < state.CellSelections.Count; cell++)
+            for (int cell = 0; cell < state.CellCount; cell++)
                 _rows.Add(BuildRow(state, cell));
         }
         finally
         {
             _rebuilding = false;
         }
-        _statusLabel.Text = "Select a channel for each cell.";
+        int empty = state.CellSelections.Count(s => s is null);
+        _statusLabel.Text = empty == 0
+            ? "All cells have a channel."
+            : $"Pick a channel for each cell ({empty} empty).";
+    }
+
+    /// <summary>
+    /// Keeps one draft per cell. A cell whose state selection differs from
+    /// its draft (set elsewhere, or cleared because a dataset went away)
+    /// takes the state's value; an empty cell keeps the user's partial picks.
+    /// </summary>
+    private void SyncDrafts(AppState state)
+    {
+        while (_drafts.Count > state.CellCount) _drafts.RemoveAt(_drafts.Count - 1);
+        while (_drafts.Count < state.CellCount) _drafts.Add(ChannelDraft.Empty);
+        for (int i = 0; i < _drafts.Count; i++)
+        {
+            var sel = state.CellSelections[i];
+            var draft = _drafts[i].Normalize(state);
+            if (sel is not null && draft.Build(state) != sel)
+                draft = ChannelDraft.From(sel).Normalize(state);
+            else if (sel is null && draft.Build(state) is not null)
+                draft = ChannelDraft.Empty; // cleared in state: show it cleared.
+            _drafts[i] = draft;
+        }
     }
 
     private CellRow BuildRow(AppState state, int cell)
     {
-        var sel = state.CellSelections[cell];
         var row = new CellRow { Cell = cell };
 
         row.Root = RowScene.Instantiate<PanelContainer>();
         ApplyHighlight(row, cell == state.SelectedCell);
 
         row.Header = row.Root.GetNode<Button>("Box/Header");
-        row.Header.Text = HeaderText(cell, sel);
+        row.Header.Text = $"Cell {cell + 1}";
         row.Header.Pressed += () => state.SelectCell(cell);
 
         row.Dataset = row.Root.GetNode<OptionButton>("Box/Fields/DatasetRow/DatasetOption");
-        row.Level = row.Root.GetNode<OptionButton>("Box/Fields/LevelRow/LevelOption");
         row.Var = row.Root.GetNode<OptionButton>("Box/Fields/VarRow/VarOption");
+        row.Level = row.Root.GetNode<OptionButton>("Box/Fields/LevelRow/LevelOption");
         row.Derived = row.Root.GetNode<OptionButton>("Box/Fields/DerivedRow/DerivedOption");
+        row.MemberRow = row.Root.GetNode<HBoxContainer>("Box/Fields/MemberRow");
+        row.Member = row.Root.GetNode<OptionButton>("Box/Fields/MemberRow/MemberOption");
 
-        RebuildDataset(state, row, sel.DatasetId);
-        RebuildVar(state, row, sel.DatasetId, sel.VarName);
-        RebuildLevel(state, row, sel.DatasetId, sel.LevelIndex);
-        RebuildDerived(state, row, sel.DatasetId, sel);
+        Render(state, row, _drafts[cell]);
 
         int captured = cell;
-        row.Dataset.ItemSelected += _ => OnDatasetPicked(captured);
-        row.Level.ItemSelected += _ => PushCellSelection(FindRow(captured));
-        row.Var.ItemSelected += _ => OnVarPicked(captured);
-        row.Derived.ItemSelected += _ => PushCellSelection(FindRow(captured));
+        row.Dataset.ItemSelected += i => OnPicked(captured, row.Dataset, (int)i,
+            (d, s, k) => d.WithDataset(s, k));
+        row.Var.ItemSelected += i => OnPicked(captured, row.Var, (int)i,
+            (d, s, k) => d.WithVar(s, k));
+        row.Level.ItemSelected += i => OnPicked(captured, row.Level, (int)i,
+            (d, s, k) => d.WithLevel(s, int.Parse(k)));
+        row.Derived.ItemSelected += i => OnPicked(captured, row.Derived, (int)i,
+            (d, s, k) => d.WithDerived(s, Enum.Parse<DerivedKind>(k)));
+        row.Member.ItemSelected += i => OnPicked(captured, row.Member, (int)i,
+            (d, s, k) => d.WithMember(s, int.Parse(k)));
 
         _cellList.AddChild(row.Root);
         return row;
     }
 
-    private CellRow? FindRow(int cell) =>
-        _rows.FirstOrDefault(r => r.Cell == cell);
+    private void OnPicked(int cell, OptionButton option, int index,
+        Func<ChannelDraft, AppState, string, ChannelDraft> apply)
+    {
+        if (_rebuilding) return;
+        var state = _appState;
+        var row = _rows.FirstOrDefault(r => r.Cell == cell);
+        if (state is null || row is null || cell >= _drafts.Count) return;
+        if (index < 0 || index >= option.ItemCount) return;
+        string key = option.GetItemMetadata(index).AsString();
+        if (key.Length == 0) return; // placeholder
 
-    private static string HeaderText(int cell, ChannelSelection sel) =>
-        $"Cell {cell + 1}";
+        var draft = apply(_drafts[cell], state, key);
+        _drafts[cell] = draft;
+        _rebuilding = true;
+        try { Render(state, row, draft); }
+        finally { _rebuilding = false; }
+
+        var sel = draft.Build(state);
+        // Incomplete draft clears the cell: show only what the user chose.
+        if (state.TrySetCellSelection(cell, sel))
+            _statusLabel.Text = sel is null
+                ? $"Cell {cell + 1}: pick the remaining fields."
+                : $"Cell {cell + 1}: {ChannelOptions.Describe(state, sel)}";
+        else if (sel is not null)
+            _statusLabel.Text =
+                $"Cell {cell + 1} rejected: {ChannelOptions.Validate(state, sel).Error}";
+    }
+
+    /// <summary>Fills every dropdown of a row from its draft.</summary>
+    private static void Render(AppState state, CellRow row, ChannelDraft d)
+    {
+        Fill(row.Dataset,
+            ChannelOptions.BuildDatasetItems(state).Select(i => (i.Label, i.Id)),
+            d.DatasetId);
+
+        var vars = d.DatasetId is null
+            ? Enumerable.Empty<(string, string)>()
+            : ChannelOptions.BuildVarItems(state, d.DatasetId).Select(v => (v, v));
+        Fill(row.Var, vars, d.VarName);
+        row.Var.Disabled = d.DatasetId is null;
+
+        var levels = d.DatasetId is null || d.VarName is null
+            ? new List<LevelItem>()
+            : ChannelOptions.BuildLevelItems(state, d.DatasetId, d.VarName).ToList();
+        Fill(row.Level, levels.Select(l => (l.Label, l.Index.ToString())),
+            d.LevelIndex?.ToString());
+        row.Level.Disabled = levels.Count <= 1;
+
+        var derived = d.DatasetId is null
+            ? new List<DerivedItem>()
+            : ChannelOptions.BuildDerivedItems(state, d.DatasetId).ToList();
+        Fill(row.Derived, derived.Select(x => (x.Label, x.Kind.ToString())),
+            d.Derived?.ToString());
+        row.Derived.Disabled = derived.Count <= 1;
+
+        var members = d.DatasetId is null
+            ? new List<MemberItem>()
+            : ChannelOptions.BuildMemberItems(state, d.DatasetId).ToList();
+        row.MemberRow.Visible = members.Count > 0;
+        bool needsMember = d.NeedsMember(state);
+        Fill(row.Member, members.Select(m => (m.Label, m.Index.ToString())),
+            d.MemberIndex?.ToString(),
+            needsMember || d.Derived is null ? Placeholder : "— (aggregate) —");
+        row.Member.Disabled = !needsMember;
+    }
+
+    /// <summary>
+    /// Rebuilds an OptionButton with a leading placeholder (empty key) and
+    /// selects the item whose key equals <paramref name="selected"/>.
+    /// The placeholder stays when nothing is picked yet.
+    /// </summary>
+    private static void Fill(OptionButton option, IEnumerable<(string Label, string Key)> items,
+        string? selected, string placeholder = Placeholder)
+    {
+        option.Clear();
+        option.AddItem(placeholder);
+        option.SetItemMetadata(0, "");
+        int pick = 0;
+        foreach (var (label, key) in items)
+        {
+            int idx = option.ItemCount;
+            option.AddItem(label);
+            option.SetItemMetadata(idx, key);
+            if (selected is not null && key == selected) pick = idx;
+        }
+        option.Selected = pick;
+    }
 
     private void ApplyHighlight(CellRow row, bool selected)
     {
@@ -175,133 +302,4 @@ public partial class DataSelectorPanel : VBoxContainer
         else if (row.Root.HasThemeStyleboxOverride("panel"))
             row.Root.RemoveThemeStyleboxOverride("panel");
     }
-
-    private void OnDatasetPicked(int cell)
-    {
-        if (_rebuilding) return;
-        var state = _appState;
-        var row = FindRow(cell);
-        if (state is null || row is null) return;
-        _rebuilding = true;
-        try
-        {
-            string id = CurrentDatasetId(row);
-            RebuildVar(state, row, id, null);
-            RebuildLevel(state, row, id, null);
-            RebuildDerived(state, row, id, null);
-        }
-        finally
-        {
-            _rebuilding = false;
-        }
-        PushCellSelection(row);
-    }
-
-    private void OnVarPicked(int cell)
-    {
-        if (_rebuilding) return;
-        var state = _appState;
-        var row = FindRow(cell);
-        if (state is null || row is null) return;
-        RebuildLevel(state, row, CurrentDatasetId(row), CurrentLevelIndex(row));
-        PushCellSelection(row);
-    }
-
-    private void PushCellSelection(CellRow? row)
-    {
-        if (_rebuilding || row is null) return;
-        var state = _appState;
-        if (state is null) return;
-        var derived = CurrentDerivedItem(row);
-        if (derived is null) return;
-        var sel = new ChannelSelection(
-            CurrentDatasetId(row), CurrentLevelIndex(row), CurrentVarName(row) ?? "",
-            derived.Kind, derived.MemberIndex);
-        if (state.TrySetCellSelection(row.Cell, sel))
-        {
-            row.Header.Text = HeaderText(row.Cell, sel);
-            _statusLabel.Text = $"Cell {row.Cell + 1}: {sel.VarName} ({derived.Label}).";
-        }
-        else
-            _statusLabel.Text =
-                $"Cell {row.Cell + 1} rejected: {ChannelOptions.Validate(state, sel).Error}";
-    }
-
-    private static string CurrentDatasetId(CellRow row) =>
-        row.Dataset.ItemCount == 0 || row.Dataset.Selected < 0
-            ? ""
-            : (string)row.Dataset.GetItemMetadata(row.Dataset.Selected);
-
-    private static string? CurrentVarName(CellRow row) =>
-        row.Var.ItemCount == 0 || row.Var.Selected < 0
-            ? null
-            : (string)row.Var.GetItemMetadata(row.Var.Selected);
-
-    private static int CurrentLevelIndex(CellRow row) =>
-        row.Level.ItemCount == 0 || row.Level.Selected < 0
-            ? ChannelSelection.NoLevel
-            : (int)row.Level.GetItemMetadata(row.Level.Selected);
-
-    private static DerivedItem? CurrentDerivedItem(CellRow row) =>
-        row.Derived.ItemCount == 0 || row.Derived.Selected < 0
-            ? null
-            : row.DerivedItems[row.Derived.Selected];
-
-    private static void RebuildDataset(AppState state, CellRow row, string? keepId)
-    {
-        row.Dataset.Clear();
-        int selected = 0;
-        var items = ChannelOptions.BuildDatasetItems(state);
-        for (int i = 0; i < items.Count; i++)
-        {
-            row.Dataset.AddItem(items[i].Label);
-            row.Dataset.SetItemMetadata(i, items[i].Id);
-            if (items[i].Id == keepId) selected = i;
-        }
-        row.Dataset.Selected = items.Count == 0 ? -1 : selected;
-    }
-
-    private static void RebuildLevel(AppState state, CellRow row, string datasetId, int? keepIndex)
-    {
-        row.Level.Clear();
-        int selected = 0;
-        var items = ChannelOptions.BuildLevelItems(state, datasetId, CurrentVarName(row));
-        for (int i = 0; i < items.Count; i++)
-        {
-            row.Level.AddItem(items[i].Label);
-            row.Level.SetItemMetadata(i, items[i].Index);
-            if (items[i].Index == keepIndex) selected = i;
-        }
-        row.Level.Selected = items.Count == 0 ? -1 : selected;
-        row.Level.Disabled = items.Count == 1 && items[0].Index == ChannelSelection.NoLevel;
-    }
-
-    private static void RebuildVar(AppState state, CellRow row, string datasetId, string? keepName)
-    {
-        row.Var.Clear();
-        int selected = 0;
-        var items = ChannelOptions.BuildVarItems(state, datasetId);
-        for (int i = 0; i < items.Count; i++)
-        {
-            row.Var.AddItem(items[i]);
-            row.Var.SetItemMetadata(i, items[i]);
-            if (items[i] == keepName) selected = i;
-        }
-        row.Var.Selected = items.Count == 0 ? -1 : selected;
-    }
-
-    private static void RebuildDerived(AppState state, CellRow row, string datasetId, ChannelSelection? keep)
-    {
-        row.Derived.Clear();
-        row.DerivedItems = ChannelOptions.BuildDerivedItems(state, datasetId);
-        int selected = 0;
-        for (int i = 0; i < row.DerivedItems.Count; i++)
-        {
-            row.Derived.AddItem(row.DerivedItems[i].Label);
-            if (keep is not null && row.DerivedItems[i].Kind == keep.Derived &&
-                row.DerivedItems[i].MemberIndex == keep.MemberIndex) selected = i;
-        }
-        row.Derived.Selected = row.DerivedItems.Count == 0 ? -1 : selected;
-    }
-
 }

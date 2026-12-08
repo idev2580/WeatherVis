@@ -20,6 +20,9 @@ public partial class DatasetListPanel : VBoxContainer
     public DatasetRegistry Registry { get; } = new();
     public Func<IZarrReader> ReaderFactory { get; set; } = CreateDefaultReader;
 
+    /// <summary>Background runner for store reads (A-15); set by Main.</summary>
+    public JobRunner? Jobs { get; set; }
+
     private AppState? _appState;
     private DatasetRegistry ActiveRegistry => _appState?.Registry ?? Registry;
 
@@ -57,22 +60,36 @@ public partial class DatasetListPanel : VBoxContainer
     {
         var dialog = ImportDialogScene.Instantiate<ImportDialog>();
         AddChild(dialog);
-        dialog.Setup(ReaderFactory);
+        dialog.Setup(ReaderFactory, Jobs);
         dialog.ImportConfirmed += OnDialogConfirmed;
         dialog.TreeExiting += Refresh;
         dialog.PopupCentered();
     }
 
-    private void OnDialogConfirmed(ImportDialog dialog, string path, int convention, string ensembleDim)
+    private async void OnDialogConfirmed(ImportDialog dialog, string path, int convention, string ensembleDim)
     {
+        var options = new ImportOptions((TimeConvention)convention,
+            string.IsNullOrEmpty(ensembleDim) ? null : ensembleDim);
+        var registry = ActiveRegistry;
+        var factory = ReaderFactory;
         try
         {
-            using var reader = ReaderFactory();
-            ActiveRegistry.Import(reader, path,
-                new ImportOptions((TimeConvention)convention,
-                    string.IsNullOrEmpty(ensembleDim) ? null : ensembleDim));
+            // Coordinates are read on a worker; registering stays on the main thread.
+            var dataset = await JobRunner.Run(Jobs, "Importing dataset",
+                $"Reading {System.IO.Path.GetFileName(path.TrimEnd('/', '\\'))}",
+                (ct, progress) =>
+                {
+                    using var reader = factory();
+                    return registry.Build(reader, path, options);
+                }, dialog);
+            registry.Add(dataset);
         }
-        catch (Exception e) when (e is ImportRejectedException || e is IOException)
+        catch (OperationCanceledException)
+        {
+            dialog.ShowError("Import cancelled.");
+            return;
+        }
+        catch (Exception e)
         {
             dialog.ShowError(e.Message);
             return;

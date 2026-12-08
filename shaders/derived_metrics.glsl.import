@@ -1,0 +1,14 @@
+[remap]
+
+importer="glsl"
+type="RDShaderFile"
+uid="uid://bnhyngahi4txd"
+path="res://.godot/imported/derived_metrics.glsl-7e02856496d0acc7598fa00e68b49155.res"
+
+[deps]
+
+source_file="res://shaders/derived_metrics.glsl"
+dest_files=["res://.godot/imported/derived_metrics.glsl-7e02856496d0acc7598fa00e68b49155.res"]
+
+[params]
+

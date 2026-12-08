@@ -163,6 +163,209 @@ scenes/*.tscn ──signal──▶ scripts/*.cs (AppState, DatasetRegistry, Loa
 - [x] 로컬 픽스처로 스모크 검증, 실제 샘플 다운로드 및 재오픈 검증.
 - [x] README의 데이터 받기 절차 갱신, 개발 이력 기록.
 
+---
+
+## 2026-12-08 개선 계획 (Plan 13~20)
+
+> 근거: 사용자 개선 요청 9개 항목 + [docs/ADDITIONAL_SPEC.md](docs/ADDITIONAL_SPEC.md) A-13~A-22.
+> 의존 순서: 선택 상태 정리(13) → 컨벤션(14) → 비동기 기반(15) → 필요할 때 로드(16) → GPU 계산(17) → UI(18~20).
+> 18~20은 13~17과 독립적이라 순서를 바꿔도 된다.
+
+### 가능 여부 검토 요약
+
+| # | 항목 | 가능 여부 | 근거·제약 |
+|---|---|---|---|
+| 1 | 필요할 때 로드 + 중복 로드 금지 | 가능 | `IZarrReader.ReadF32`가 원점·크기 지정 읽기를 지원하므로 (변수, 레벨, 멤버) 단위로 읽을 수 있다. SPEC §3과 다르므로 A-13으로 기록했다. |
+| 2 | 백그라운드 로딩 + 로딩 팝업 | 가능 | 네이티브 브리지가 전역 mutex로 직렬화되어 있어 워커 스레드에서 호출해도 된다. `AppState`는 스레드 안전하지 않으므로, 결과 반영은 메인 스레드에서 한다. TensorStore 호출 한 번은 도중에 멈출 수 없어서 취소는 블록 경계에서 적용된다. 큰 `Texture2DArray` 업로드는 메인 스레드에서 잠깐 끊김이 생길 수 있다. |
+| 3 | Init/Valid-time 자동 판별 | 부분 가능 | 단서가 있으면 판별된다(차원명 `init_time`/`valid_time`, CF `standard_name`, 2D `valid_time` 좌표). 현재 받은 NeuralGCM 샘플에는 `units`·`calendar`뿐이라 판별되지 않고, 기본값 Init-time으로 설정된다(A-16, WB2에서는 맞는 값). time 속성을 C#에 넘기려면 네이티브 브리지를 수정하고 다시 빌드해야 한다. |
+| 4 | 직접 고르기 전엔 표시 안 함 | 가능 | `ChannelOptions.DefaultSelection`과 `SyncCellsToSplit`의 자동 채움을 없애고, 셀 선택을 nullable로 바꾼다. |
+| 5 | Word식 분할 선택기 | 가능 | 4×4 격자 Popup을 `.tscn`으로 만들고 호버로 강조, 클릭으로 적용한다. |
+| 6 | 좌측 섹션 접기 | 가능 | Godot 4.5+의 `FoldableContainer`(4.7 포함)로 `SidebarSection.tscn`을 바꾼다. |
+| 7 | 영상 플레이어식 TopBar | 가능 | 아이콘 SVG는 저장소에 직접 만든다. `PlaybackState.StepIntervalSec`가 이미 있어서 속도 선택을 바로 연결할 수 있다. |
+| 8 | Compute Shader(스레드당 4×4) | 가능 (조건부) | `RenderingDevice`는 Forward+/Mobile에서만 쓸 수 있다(현재 forward_plus). `--headless`에는 RD가 없으므로 회귀 테스트와 headless 실행용으로 CPU 경로를 남긴다. GPU의 SSBO 최대 크기(장비에 따라 128MB 수준)를 넘을 수 있으므로 위도 행 단위로 나눠 dispatch한다. |
+| 9 | Derived/Member 분리 | 가능 | `DataSelectorRow.tscn`에 Member 드롭다운을 추가하고 `BuildDerivedItems`를 종류 목록과 멤버 목록으로 나눈다. |
+
+공통 제약: 지금 이 장비에는 .NET 판 Godot이 없다(Plan 11/12와 같은 상황). 그래서 UI·GPU 검증(5~8, 팝업, compute)은 .NET Godot 4.7을 설치하거나 사용자가 직접 실행해야 한다. 코어 로직은 `tests/RegressionChecks`로 검증한다.
+
+### Plan 13. Data Selector 선택 상태 정리 (항목 4, 9) — [x] 완료 (2026-12-08, 회귀 ALL PASS·headless/GPU 스모크 통과·스크린샷 확인. 로그: `agents-logs/20261208-15:59-plan-13-selector-explicit-pick-derived-member-1.md`)
+
+- [x] `AppState` 셀 선택을 `ChannelSelection?`로 바꿨다. `SyncCellsToSplit`/`Load`의 기본값 자동 채움과 `ChannelOptions.DefaultSelection`을 삭제했다. 데이터셋이 제거되어 무효가 된 셀은 비운다(A-17).
+- [x] 선택 중인 상태는 `Core/ChannelDraft.cs`(순수 C#)가 관리한다. 드롭다운 첫 항목은 "— select —"이고, 모든 항목을 골라야 셀에 채널이 들어간다. 선택지가 하나뿐인 항목(NoLevel, GT의 raw)만 자동으로 채워진다. 상위 항목을 바꾸면 여전히 유효한 하위 선택(같은 변수, 같은 레벨 값, 같은 유도값)은 유지된다.
+- [x] UI 순서를 Dataset → Variable → Level → Derived → Member로 바꿨다(레벨 목록이 변수에 따라 달라지므로).
+- [x] Member 행을 추가했다(A-22). `BuildDerivedItems`는 종류만, `BuildMemberItems`는 멤버만 반환하고, `RequiresMember`가 멤버 필요 여부를 판단한다. Member 행은 앙상블 데이터셋일 때만 보이고, raw·squared_error일 때만 활성화된다.
+- [x] `Visualization`: 선택이 없으면 텍스처를 만들지 않고 "Select data in the Data Selector."를 표시한다.
+- [x] 회귀: Load 후 셀이 비어 있음, 초안 단계별 미완성/완성, 집계값 선택 시 멤버 제거, 데이터셋 전환 시 선택 유지, Derived/Member 분기를 검증했다. NativeSmoke는 드롭다운을 사용자처럼 골라서 검증하고, `--screenshot=<path>` 옵션을 추가했다.
+
+### Plan 14. Init/Valid-time 자동 판별 (항목 3) — [x] 완료 (2026-12-08, 회귀 ALL PASS·headless/GPU 스모크·스크린샷 확인. 로그: `agents-logs/20261208-16:03-plan-14-convention-detection-dim-alias-1.md`)
+
+- [x] 네이티브: schema JSON의 배열마다 문자열 attrs(`units`, `standard_name`, `long_name` 등)를 `attrs`로 내보낸다. 제어문자 JSON 이스케이프를 보강했고, Linux debug `.so`를 다시 빌드했다. `ZarrArraySchema`에 `Attrs`를 추가했다.
+- [x] `Core/ConventionDetector.cs`. 규칙 순서:
+  ① time 축 이름이 `init_time`/`forecast_reference_time`이면 Init, `valid_time`이면 Valid.
+  ② time의 `standard_name`이 `forecast_reference_time`이면 Init.
+  ③ (time, lead)에 걸친 `valid_time` 좌표가 있으면 Init.
+  ④ `long_name`에 init/reference/issue가 있으면 Init, valid/verif가 있으면 Valid.
+  ⑤ 해당 없으면 Init(추정).
+- [x] 이름 매핑 수정:
+  - `forecast_reference_time`을 리드타임 축에서 시간 축으로 옮겼다(CF 정의).
+  - `forecast_period`를 리드타임 축으로 추가했다.
+  - Import는 고정 이름(`time`, `prediction_timedelta`)이 아니라 역할로 좌표를 찾는다(`DimNames.FindCoord`).
+  - 위경도가 없는 2D 좌표(`valid_time(time, lead)` 등)는 변수 목록에서 제외한다(`IsDataVariable`).
+- [x] `ImportDialog`: "Time convention: Init-time (detected/estimated: 근거)" 라벨을 두고, 바꾸는 UI는 접힌 `FoldableContainer`에 넣었다. GT는 표시하지 않는다. 경로를 입력만 하고 Import를 누르면 그 자리에서 판별한다.
+- [x] 합성 픽스처(`mini_forecast`/`mini_ensemble`)의 time에 `long_name: "valid time"`을 추가했다. 실제로 그렇게 만들어진 데이터이고, `tools/make_fixtures.py`와 Mock도 일치시켰다.
+- [x] 회귀: 규칙별 합성 스키마, NeuralGCM과 같은 attrs → Init(추정), 별칭, 역할 기반 Import(`forecast_reference_time` 축 스토어). 스모크: 네이티브 attrs 전달, 실제 NeuralGCM → Init(추정), 다이얼로그 표시.
+
+### Plan 15. 백그라운드 작업 기반 + 로딩 팝업 (항목 2) — [x] 완료 (2026-12-08, 회귀 ALL PASS·headless/GPU 스모크·스크린샷 확인. 로그: `agents-logs/20261208-16:08-plan-15-background-jobs-loading-popup-1.md`)
+
+- [x] `UI/JobRunner.cs`(Main.tscn의 노드). 동작 방식:
+  - 작업은 `Task.Run`(스레드 풀)에서 실행한다. `await` 이후는 Godot 동기화 컨텍스트에 의해 메인 스레드에서 이어진다.
+  - 진행률은 `Progress<JobProgress>`로 메인 스레드에 전달된다.
+  - 한 번에 작업 하나만 실행한다.
+  - 짧은 작업에서 팝업이 깜빡이지 않도록, 입력은 즉시 막고 팝업은 150ms 뒤에 띄운다.
+  - 다이얼로그(Import)에서 시작한 작업은 그 다이얼로그 위에 팝업을 띄운다.
+- [x] `Core/JobProgress.cs`(순수 C#): 진행률(0..1, 모르면 NaN → 스피너)과 단계 문구.
+- [x] `scenes/LoadingPopup.tscn` + `UI/LoadingPopup.cs` + `UI/Spinner.cs`:
+  - 모달 Window에 단계 라벨, 회전 표시, 진행 바, 취소 버튼을 둔다(A-15).
+  - 창의 X 버튼도 취소로 동작한다.
+  - 취소하면 "Cancelling…"을 표시하고, 현재 블록이 끝날 때까지 기다린다.
+- [x] 적용 대상:
+  - Import: 스토어 열기와 좌표 읽기는 `DatasetRegistry.Build`(워커)에서, 등록은 `Add`(메인)에서 한다.
+  - Import 다이얼로그의 스키마 조사(probe).
+  - Load: `AppState.PrepareLoad`(워커: 새 DataCache·DerivedStore 생성, 변수 단위 취소 확인)와 `CommitLoad`(메인: 교체 후 이벤트 발생)로 나눴다.
+- [x] `DerivedStore.Precompute`를 (registry, cache, outcome, ct) 입력으로 바꿔 워커에서 실행한다. 덤으로 파생값이 LoadChanged 이벤트 전에 준비되도록 순서도 바뀌었다(이전에는 이벤트 뒤에 계산되어, 셀이 파생값을 처음 그릴 때 비어 있을 수 있었다).
+- [x] 회귀:
+  - 취소된 Load가 OperationCanceledException을 던지고 상태가 그대로인지.
+  - 워커 스레드의 Prepare가 실제 상태를 건드리지 않는지.
+  - Commit 1회에 LoadChanged가 1회 발생하는지.
+  - 진행률 보고, Build/Add 분리와 Add의 GT 중복 재검사.
+- [x] 스모크: 느린 리더로 Load 버튼을 누르면 팝업이 표시되고, 취소 시 이전 로드가 유지되며, 정상 Load는 커밋된다.
+
+### Plan 16. 필요할 때 로드 + 공유 저장소 + LRU (항목 1) — [x] 완료
+
+- [x] Load 버튼은 `LoadPlanner.Plan` + 타임라인 재구성만 하고 데이터는 읽지 않는다(A-13). 이전 Load의 데이터는 범위가 바뀌므로 모두 비운다.
+- [x] `Core/ChannelStore.cs`(`DataCache` 대체):
+  - 키 `SliceKey(datasetId|GT, var, levelValue, member|Aggregate(kind))`.
+  - 값: 표준 축 `[Time, Lead, Lat, Lon]`의 float 배열, 참조 카운트(사용 중인 셀 수), 마지막 사용 시각.
+  - 키가 같으면 셀 여러 개가 하나를 공유한다.
+- [x] 적재 규칙(A-13):
+  - raw는 (변수, 레벨, 선택한 멤버)만 읽는다.
+  - squared_error는 해당 멤버 + GT 슬라이스를 쓰며, GT 슬라이스는 GT raw 셀과 공유한다.
+  - mean/variance/CRPS는 시간 블록마다 전체 멤버를 읽어 계산하고 버린 뒤 결과만 남긴다. 피크 메모리를 블록 크기로 제한하기 위해서다.
+- [x] GPU도 같은 키(+리드)로 `Texture2DArray`를 공유한다. 셀은 참조만 들고, 마지막 참조가 풀리면 텍스처를 해제한다.
+- [x] LRU(A-14): 참조 0인 항목만 내린다. 한도는 시스템 RAM 25%(`OS.GetMemoryInfo()["physical"]`)로 하고, `SettingsDialog`에 한도 입력을 추가한다.
+- [x] `DataCache`·`DerivedStore.Precompute`의 Load 시 전체 적재 경로를 삭제하고, 이에 기대는 테스트를 옮긴다.
+- [x] 회귀:
+  - 같은 채널 두 셀 → 읽기 1회, 저장 항목 1개.
+  - 멤버 raw → 그 멤버만 읽음.
+  - CRPS 후 멤버 배열이 남지 않음.
+  - 한도를 넘으면 참조 0 항목만 축출됨.
+- 구현 메모:
+  - 키는 `SliceKey(datasetId, var, 데이터셋 레벨 위치, kind, member)`이다. GT 선택은 GT 데이터셋마다 키 하나로 펼친다.
+  - 값 레이아웃은 `[T, L, H, W]`다. 참조 카운트 대신 셀이 보여 주는 키를 고정(pin)한다.
+  - 읽기는 `SliceReader`, 계획·계산은 `ChannelLoader`, 프레임→슬라이스 매핑은 `ChannelView`, GPU 공유는 `ChannelTextureCache`, 셀 선택 시 로드는 `ChannelLoadCoordinator`가 맡는다.
+  - 디스크 캐시는 Plan 17에서 채널 단위로 다시 붙인다.
+
+### Plan 17. 유도값 Compute Shader + 디스크 캐시 (항목 8) — [x] 완료
+
+- [x] `shaders/derived_metrics.glsl`(GLSL compute):
+  - `local_size_x=8, local_size_y=8`이고, 각 invocation이 4×4 픽셀 블록을 처리한다(그룹당 32×32픽셀).
+  - push constant로 `H, W, M, row_offset, kind`를 넘긴다.
+  - 커널: mean, variance(모분산), squared_error, CRPS(경험식 `mean|x-y| - 0.5·mean|xi-xj|`, 기존 `DerivedMetrics`와 같은 식). NaN은 전파한다.
+- [x] `Core/GpuDerived.cs`: 워커 스레드에서 `RenderingServer.CreateLocalRenderingDevice()`를 사용한다. 입력이 `maxStorageBufferRange`를 넘으면 위도 행 단위로 나눠 dispatch하고 결과를 읽어 온다. RD가 없으면(headless/Compatibility) 기존 CPU `DerivedMetrics`로 대체한다.
+- [x] 디스크 캐시(A-21): 키는 (데이터셋 경로, 변수, 레벨, kind, 멤버, Load 시간 범위, 리드 범위) 해시다. 기존 `CacheStore`/`WVD1` 형식을 채널 단위 파일로 바꾸고, 캐시가 있으면 계산을 생략한다.
+- [x] 검증:
+  - CPU 결과와 GPU 결과가 1e-5 상대오차 이내로 일치(GPU 환경).
+  - 위도 행 분할 경계(H가 4의 배수가 아닌 경우)에서도 일치.
+  - 캐시 적중 시 계산 0회.
+- 구현 메모:
+  - GPU 백엔드는 Godot API가 필요해서 `Core`가 아니라 `scripts/Viz/GpuDerivedCompute.cs`에 뒀다.
+  - Core에는 인터페이스 `IDerivedCompute`와 CPU 참조 구현(`Core/DerivedCompute.cs`)을 뒀다.
+  - Godot에 `maxStorageBufferRange` 조회 API가 없어서, 분할 기준은 Vulkan이 보장하는 최솟값 2^27 바이트로 고정했다. 행 분할 시 위도 행 묶음을 연속 버퍼로 다시 포장한다.
+  - 디스크 캐시는 `Core/DerivedDiskCache.cs`(WVD2, `<hash>.bin`, 임시 파일 후 rename)다.
+
+### Plan 18. 좌측 패널 섹션 접기 (항목 6) — [x] 완료
+
+- [x] `SidebarSection.tscn`을 `FoldableContainer` 기반으로 바꾸고, 섹션 제목(Data Import / Data Load / Screen Split / Data Selector)을 container title로 옮긴다. 각 패널 안의 `HeaderLabel`은 없앤다.
+- [x] 접힘 상태는 세션 동안 유지한다. Data Selector의 셀별 블록은 A-11(제목을 왼쪽에)을 유지하고, 접기는 섹션 단위로 한다.
+- [x] 검증: 각 섹션을 접으면 제목 줄만 보이고, ScrollContainer 높이가 갱신되는지 확인한다.
+
+### Plan 19. 화면 분할 컨트롤 개선 (항목 5) — [x] 완료
+
+- [x] `ScreenSplitController.tscn`: 한 행에 `Rows [n] × Cols [n]` SpinBox 두 개 + 격자 버튼을 둔다. Projection 행은 그대로 둔다.
+- [x] `scenes/SplitGridPicker.tscn`(PopupPanel): 4×4 셀 격자(A-18)를 둔다. 호버하면 좌상단부터 해당 칸까지 강조하고, 하단에 "2 × 3" 라벨을 표시한다. 클릭하면 `AppState.SetSplit` 후 닫는다. 현재 분할은 다른 색으로 표시한다.
+- [x] 검증: 호버·클릭으로 분할이 바뀌는지, SpinBox와 양방향으로 동기화되는지 확인한다.
+- 구현 메모: 키보드 조작(방향키로 이동, Enter/Space로 선택)도 넣었다. 격자 그리기와 입력은 `scripts/UI/SplitGridPicker.cs` 한 클래스에서 처리한다.
+
+### Plan 20. TopBar 플레이어 개선 (항목 7) — [x] 완료
+
+- [x] `assets/icons/*.svg`(직접 작성): first/prev/play/pause/next/last/repeat.
+- [x] `TopBar.tscn` 재구성:
+  - [메뉴] 행.
+  - [아이콘 버튼들 | 프레임 `12 / 61` | 시각 | 리드 | 속도] 한 행.
+  - 아래에 전체 폭 타임라인. 프레임마다 눈금이 있고 드래그 시 프레임 단위로 스냅된다.
+- [x] 속도 선택(0.5/1/2/4/8 fps → `StepIntervalSec`).
+- [x] 단축키(`_UnhandledInput`, LineEdit 포커스 중에는 무시): Space 재생/일시정지, ←/→ 한 프레임 이동, Home/End.
+- [x] 타임라인 호버 툴팁: 마우스 x를 프레임으로 바꿔 시각을 표시한다.
+- [x] 검증: 버튼·단축키·스냅·툴팁 동작과 재생 속도를 확인한다.
+- 구현 메모:
+  - SPEC 구조(ControlButtons에 리드 포함 / ControlInfo / TimeSlider)는 노드 그룹으로 유지했다.
+  - 프레임 번호 입력은 1-based로 통일했다(표시 "n / N"과 같게).
+  - R 키로 Repeat를 토글하는 기능을 추가했다.
+  - 버튼은 포커스를 받지 않게 해서 Space가 마지막에 누른 버튼을 다시 누르지 않는다.
+
+### Plan 21. 예보 재생 2모드 + 시간 바 2개 (A-23) — [x] 완료
+
+- [x] `PlaybackState` 재설계:
+  - 모드(리드 고정 / 초기화 고정), 현재 시각(현재 바), 관측 시각(= 초기화 시각, 관측 바), 리드(= 현재 − 관측).
+  - 리드 고정이면 현재 바 프레임은 Load 범위의 유효시각 합집합이고, 관측 = 현재 − 고정 리드다.
+  - 초기화 고정이면 현재 바 프레임은 [초기화, 초기화 + Lead cap] 안의 모든 시각이다.
+  - 관측 바를 드래그하면: 리드 고정은 현재 바가 같은 간격으로 이동하고, 초기화 고정은 현재 바가 리드 0h로 돌아간다.
+  - Load 직후에는 초기화 고정 + Load 범위의 첫 초기화 시각이다. GT만 있으면 모드 없이 단순 재생한다.
+  - Lead 선택 API(`LeadOptions`, `SelectLead`)를 없앤다.
+- [x] `LoadPlanner`: 예보가 있으면 GT와 Valid-time 예보의 데이터 범위를 Load 끝 + Lead cap까지 넓힌다. 초기화 고정 재생 구간의 GT가 회색이 되지 않게 하기 위해서다. 프레임(리드 고정)은 그대로 Load 범위다.
+- [x] `ChannelView`·`ChannelTextureCache`·`Visualization`:
+  - 프레임마다 리드를 받는다.
+  - 텍스처 키는 (채널, 모드 키 = 고정 리드 또는 고정 초기화 시각, 데이터 세대)다.
+  - 같은 모드 안에서 프레임을 이동하면 레이어만 바꾼다.
+- [x] TopBar:
+  - Lead 드롭다운을 없애고 모드 토글 버튼과 리드 라벨("+36h")을 둔다.
+  - 같은 시간축을 쓰는 바 두 개(현재 바와 관측 바)를 둔다. 각각 자기 눈금(프레임 시각 / 초기화 시각)이 있고, 드래그하면 눈금에 스냅되며, hover하면 시각 툴팁을 보여 준다.
+- [x] 검증:
+  - 회귀: 모드별 프레임, 관측과 리드 계산, 토글, 관측 바 이동 규칙, GT 확장 범위.
+  - 스모크: 실제 ERA5 + NeuralGCM에서 초기화 고정 재생 시 모든 프레임에 데이터가 있는지 확인한다.
+  - 스크린샷.
+
+### Plan 22. Load 범위 재정의 + GT 격자 맞춤 + Load 패널 날짜·도움말 (A-24, A-25, A-26) — [x] 완료
+
+- [x] LoadPlanner: Load 범위 = 화면의 유효시각 범위(A-26). Plan 21의 GT·Valid-time 예보 범위 확장을 되돌린다.
+- [x] 재생:
+  - 현재 바 프레임은 두 모드 모두 Load 범위의 유효시각이다.
+  - 초기화 후보는 Load 범위에 결과가 하나라도 있는 예보다.
+  - Load 직후 관측 바는 Start 직전의 예보에 놓는다.
+  - 초기화 고정에서 관측 바를 옮기면 현재 바는 그 예보 결과가 있는 첫 프레임으로 간다.
+- [x] CRPS·squared_error: GT 격자가 다르면 면적 가중 평균으로 예보 격자에 맞추고, 셀 라벨로 안내한다(A-24). 디스크 캐시 버전을 올려 예전의 NaN 결과를 버린다.
+- [x] Load 패널(A-25):
+  - Coverage·Start·끝 시각을 날짜로 표시하고, Start는 날짜로 입력받는다.
+  - 범위의 뜻을 설명하는 도움말 토글을 둔다.
+- [x] 검증:
+  - 회귀 테스트.
+  - 실제 ERA5(240, 1440) + NeuralGCM 앙상블에서 Start를 06시로 둔 경우와 격자가 다른 경우의 mean·variance·CRPS.
+  - 헤드리스·GPU 스모크와 스크린샷.
+
+### Plan 23. 재생 모드별 Load (A-27) — [x] 완료
+
+- [x] `LoadRequest`: Start·End(= Start + Duration)와 모드(예보 고정 / 리드 고정), 고정할 예보 시작 시각, 고정할 리드, 재생 위치. Lead cap은 없앤다.
+- [x] `LoadPlanner`: 모드별로 계획한다.
+  - 예보 고정: Start 직전(같은 시각 포함)에 시작한 예보 하나를 고른다(없으면 가장 이른 예보). 리드는 첫 리드(> 0)부터 Duration까지이고(720h 상한), GT는 같은 구간이다.
+  - 리드 고정: 리드 N(> 0)을 고정하고, 각 시각 t ∈ [Start, End]에 대해 t − N에 시작한 예보의 결과를 쓴다. GT는 [Start, End]다.
+  - 프레임은 예보 결과 시각의 합집합이다(예보가 없으면 GT 시각).
+  - 리드 0h는 올리지 않는다.
+- [x] `PlaybackState`
+  - 모드 전환이나 예보 고정에서 관측 바 이동처럼 다시 올려야 하는 변경은 `ReloadRequested`로 요청한다. 상태는 다시 올린 결과를 확정할 때 바뀐다.
+  - 리드 고정에서 관측 바를 옮기면 현재 바만 따라 움직인다.
+- [x] `AppState.RequestFor(change)`, 동기 `ReloadPlayback`(하니스용). Main은 `ReloadRequested`를 받아 백그라운드 작업(로딩 팝업)으로 다시 올린다. 취소하면 이전 상태를 유지한다.
+- [x] Load 패널: Lead cap 행을 없애고, 도움말을 모드별 의미로 다시 쓴다. HelpDialog도 고친다.
+- [x] 검증: 회귀, 실데이터 재현(ERA5 + NeuralGCM 앙상블), 헤드리스·GPU 스모크, 스크린샷.
+
 ## Validation Plan
 
 - `dotnet build` + `godot --headless --import` (스캐폴드/매 단계).

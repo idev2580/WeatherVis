@@ -5,11 +5,9 @@ namespace WeatherVisGodot.Core;
 
 /// <summary>
 /// File-cache manager for derived grids (SPEC Optimization Policy 2).
-/// Owns the cache directory path; the grids themselves live in
-/// <see cref="DerivedStore"/> (point its <c>CacheDir</c> at
-/// <see cref="Dir"/> to persist). Only <c>*.bin</c> files written by
-/// <see cref="DerivedStore.SaveCache"/> are counted or deleted — anything
-/// else in the directory is left alone. Pure C# (no Godot dependency).
+/// Owns the cache directory path. Only <c>*.bin</c> cache files are counted
+/// or deleted — anything else in the directory is left alone.
+/// Pure C# (no Godot dependency).
 /// </summary>
 public sealed class CacheStore
 {
