@@ -129,7 +129,7 @@ Sphere에서 왼쪽 드래그로 모든 셀을 함께 회전하고, 휠로 확�
 WB2 샘플의 `temperature`는 2스텝만 포함되므로 나머지 시간의 회색 결측 표시는 정상이다.
 Forecast/Ensemble 예제는 `mini_forecast.zarr`, `mini_ensemble.zarr`이며 Import에서 시간 컨벤션과 앙상블 차원을 지정한다.
 
-## 전체 해상도 데이터 받기 (1440x721, 1979년 1월 1~4일)
+## WB2 실데이터 받기
 
 앱 빌드·실행과 무관한 데이터 준비 절차다. 의존성은 앱 구현용이 아니므로
 [ALLOWED_LIBRARIES.md](ALLOWED_LIBRARIES.md) 대상이 아니며,
@@ -137,13 +137,31 @@ Forecast/Ensemble 예제는 `mini_forecast.zarr`, `mini_ensemble.zarr`이며 Imp
 
 ```sh
 ./setup_venv.sh
-.venv/bin/python data/scripts/download_wb2_48h.py
+data/scripts/download_samples.sh            # 아래 4종 전부 (이미 있으면 건너뜀)
+data/scripts/download_samples.sh era5_1p5 ngcm_det   # 일부만
 ```
 
-기본 `2m_temperature` 16스텝(1979-01-01~04, 4일분)이
-`data/samples/wb2_era5_1440x721_19790101-19790104.zarr`(zarr v2)에 저장된다.
-다른 날짜·변수는 `--date-start`, `--date-end`, `--variables`로 지정하고,
-예전처럼 인덱스로 고르려면 `--start`, `--hours`를 쓰면 된다.
+변수는 `temperature`, `geopotential`(ERA5 13레벨), 기준시각은 2020-01-01 00Z이다.
+NeuralGCM은 WB2에 2020년만 있고 지상 변수가 없다.
+
+| 대상 | 출력 (`data/samples/`) | 내용 |
+|---|---|---|
+| `era5_1p5` | `wb2_era5_240x121_2020010100_372h.zarr` | ERA5 1.5° GT, +372h, 6h |
+| `ngcm_ens` | `wb2_neuralgcm_ens_240x121_2020010100_372h.zarr` | NeuralGCM 앙상블(50, `realization`), 0–372h, 12h |
+| `ngcm_det` | `wb2_neuralgcm_deterministic_240x121_2020010100_360h.zarr` | NeuralGCM 결정론, 0–360h, 12h |
+| `era5_0p25` | `wb2_era5_1440x721_2020010100_360h.zarr` | ERA5 0.25° GT, +360h, 6h |
+
+GT와 예보를 비교(Squared Error, CRPS)할 때는 격자가 같아야 한다. 앱은 리그리딩을 하지 않으므로
+NeuralGCM 1.5°는 ERA5 1.5°와 함께 로드한다. NeuralGCM은 Import에서 Init-time 컨벤션을 고른다.
+
+다른 원본·구간은 [data/scripts/download_wb2.py](data/scripts/download_wb2.py)를 직접 쓴다.
+원본에 `prediction_timedelta`가 있으면 예보로 보고 `--base-time` 초기시각 1개를,
+없으면 GT로 보고 `--base-time`부터 `--lead-hours`까지를 받는다.
+
+```sh
+.venv/bin/python data/scripts/download_wb2.py --variables 2m_temperature \
+    --base-time 1979-01-01 --lead-hours 720 --step-hours 6
+```
 
 ## Release 및 문제 해결
 

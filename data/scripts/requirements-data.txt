@@ -1,4 +1,4 @@
-# data/scripts 실행용 (download_wb2_48h.py, tools/make_fixtures.py)
+# data/scripts 실행용 (download_wb2.py, download_samples.sh, tools/make_fixtures.py)
 xarray
 zarr
 gcsfs
