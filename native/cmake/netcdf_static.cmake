@@ -12,9 +12,12 @@ include(ExternalProject)
 
 set(WZ_HDF5_VERSION 1.14.6)
 set(WZ_NETCDF_VERSION 4.9.3)
-set(WZ_HDF5_URL "https://github.com/HDFGroup/hdf5/releases/download/hdf5_${WZ_HDF5_VERSION}/hdf5-${WZ_HDF5_VERSION}.tar.gz")
+# URL은 캐시 변수다. 오프라인 빌드 시 미리 받은 압축 파일 경로로 바꿀 수 있다(SHA256은 그대로 검사).
+set(WZ_HDF5_URL "https://github.com/HDFGroup/hdf5/releases/download/hdf5_${WZ_HDF5_VERSION}/hdf5-${WZ_HDF5_VERSION}.tar.gz"
+  CACHE STRING "HDF5 source archive (URL or local path)")
 set(WZ_HDF5_SHA256 e4defbac30f50d64e1556374aa49e574417c9e72c6b1de7a4ff88c4b1bea6e9b)
-set(WZ_NETCDF_URL "https://github.com/Unidata/netcdf-c/archive/refs/tags/v${WZ_NETCDF_VERSION}.tar.gz")
+set(WZ_NETCDF_URL "https://github.com/Unidata/netcdf-c/archive/refs/tags/v${WZ_NETCDF_VERSION}.tar.gz"
+  CACHE STRING "netcdf-c source archive (URL or local path)")
 set(WZ_NETCDF_SHA256 990f46d49525d6ab5dc4249f8684c6deeaf54de6fec63a187e9fb382cc0ffdff)
 
 if(NOT TARGET ZLIB_zlib_impl)
