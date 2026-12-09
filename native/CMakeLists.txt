@@ -35,10 +35,11 @@ set(WZ_OUTPUT "${CMAKE_CURRENT_SOURCE_DIR}/build/${WZ_PLATFORM}/${WZ_ARCH}/${GOD
 add_subdirectory("${GODOT_CPP_DIR}" godot-cpp EXCLUDE_FROM_ALL)
 set(FETCHCONTENT_BASE_DIR "${CMAKE_CURRENT_BINARY_DIR}/tensorstore/_deps" CACHE PATH "Dependency build root")
 add_subdirectory("${TENSORSTORE_SOURCE_DIR}" tensorstore EXCLUDE_FROM_ALL)
-add_library(weather_vis_zarr SHARED src/zarr_bridge.cpp)
+include(cmake/netcdf_static.cmake)
+add_library(weather_vis_zarr SHARED src/zarr_bridge.cpp src/netcdf_backend.cpp)
 target_link_libraries(weather_vis_zarr PRIVATE godot::cpp tensorstore::tensorstore
   tensorstore::driver_zarr tensorstore::kvstore_file
-  tensorstore::cast tensorstore::index_space_dim_expression)
+  tensorstore::cast tensorstore::index_space_dim_expression wz_netcdf_static)
 set_target_properties(weather_vis_zarr PROPERTIES PREFIX ""
   LIBRARY_OUTPUT_DIRECTORY "${WZ_OUTPUT}" RUNTIME_OUTPUT_DIRECTORY "${WZ_OUTPUT}")
 foreach(config DEBUG RELEASE RELWITHDEBINFO MINSIZEREL)

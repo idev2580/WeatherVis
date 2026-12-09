@@ -14,6 +14,9 @@
     <Compile Include="../../scripts/Core/DatasetRegistry.cs" />
     <Compile Include="../../scripts/Core/ZarrSchema.cs" />
     <Compile Include="../../scripts/Core/IZarrReader.cs" />
+    <Compile Include="../../scripts/Core/MapView.cs" />
+    <Compile Include="../../scripts/Core/ZoomSteps.cs" />
+    <Compile Include="../../scripts/Core/ColorScale.cs" />
     <Compile Include="../../scripts/Core/ZarrBridgeMock.cs" />
     <Compile Include="../../scripts/Core/LoadPlanner.cs" />
     <Compile Include="../../scripts/Core/SliceReader.cs" />

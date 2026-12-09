@@ -28,8 +28,9 @@ extern "C" {
 #define WZ_ERR_HANDLE 4   // unknown handle
 #define WZ_ERR_BUFFER 5   // output buffer too small / null
 
-// Opens a zarr group (directory store, zarr format v2) and returns a handle (>0).
-// Returns 0 on failure.
+// Opens a zarr group (directory store, zarr format v2) or a netCDF file
+// (regular file; netCDF-3/4 via statically linked netcdf-c, A-28) and
+// returns a handle (>0). Returns 0 on failure.
 WZ_API int64_t wz_open(const char *group_path);
 
 // Closes a handle. No-op for unknown handles.

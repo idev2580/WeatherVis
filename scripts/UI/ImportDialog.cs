@@ -5,7 +5,7 @@ using WeatherVisGodot.Core;
 namespace WeatherVisGodot.UI;
 
 /// <summary>
-/// Import dialog: zarr path picker, the detected Init/Valid-time convention
+/// Import dialog: zarr store (directory) or netCDF file (A-28) path picker, the detected Init/Valid-time convention
 /// (A-16: detected from the store, "estimated" when no clue was found, and
 /// changeable in a folded section), and the ensemble member dim selector
 /// (shown only when candidates exist). Probes the store on path change; the
@@ -62,7 +62,8 @@ public partial class ImportDialog : AcceptDialog
 
         var browse = GetNode<Button>("Main/PathRow/BrowseButton");
         browse.Pressed += () => _fileDialog.PopupCentered();
-        _fileDialog.DirSelected += OnDirSelected;
+        _fileDialog.DirSelected += OnPathSelected;
+        _fileDialog.FileSelected += OnPathSelected;
         _pathEdit.TextSubmitted += text => _ = ProbePath();
 
         var importButton = new Button { Text = "Import" };
@@ -80,9 +81,9 @@ public partial class ImportDialog : AcceptDialog
         _errorLabel.Text = message;
     }
 
-    private void OnDirSelected(string dir)
+    private void OnPathSelected(string path)
     {
-        _pathEdit.Text = dir;
+        _pathEdit.Text = path;
         _ = ProbePath();
     }
 
@@ -177,7 +178,7 @@ public partial class ImportDialog : AcceptDialog
         string path = _pathEdit.Text.Trim();
         if (string.IsNullOrEmpty(path))
         {
-            ShowError("Choose a zarr store path first.");
+            ShowError("Choose a zarr store or netCDF file first.");
             return;
         }
         // A typed path that was never submitted is probed (and detected) now.

@@ -16,7 +16,7 @@ layout_mode = 2
 [node name="PathEdit" type="LineEdit" parent="Main/PathRow"]
 layout_mode = 2
 size_flags_horizontal = 3
-placeholder_text = "Path to zarr store..."
+placeholder_text = "Path to zarr store or netCDF file..."
 
 [node name="BrowseButton" type="Button" parent="Main/PathRow"]
 layout_mode = 2
@@ -66,5 +66,6 @@ text = ""
 autowrap_mode = 2
 
 [node name="FileDialog" type="FileDialog" parent="."]
-file_mode = 2
+file_mode = 3
 access = 2
+filters = PackedStringArray("*.nc, *.nc4, *.netcdf ; netCDF files")

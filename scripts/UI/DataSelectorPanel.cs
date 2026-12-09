@@ -66,6 +66,7 @@ public partial class DataSelectorPanel : VBoxContainer
 
     private VBoxContainer _cellList = null!;
     private Label _statusLabel = null!;
+    private CheckBox _unifyCheck = null!;
     private readonly List<CellRow> _rows = new();
     private readonly List<ChannelDraft> _drafts = new();
 
@@ -73,6 +74,10 @@ public partial class DataSelectorPanel : VBoxContainer
     {
         _cellList = GetNode<VBoxContainer>("CellList");
         _statusLabel = GetNode<Label>("StatusLabel");
+        // A-33: one panel-wide switch; raw/mean cells of a variable share a color scale.
+        _unifyCheck = GetNode<CheckBox>("UnifyColorCheck");
+        _unifyCheck.Toggled += on => _appState?.SetUnifyColorScale(on);
+        SyncUnifyCheck();
         RefreshAll();
     }
 
@@ -86,8 +91,11 @@ public partial class DataSelectorPanel : VBoxContainer
             _appState.CellSelectionsChanged -= OnListsChanged;
             _appState.SplitChanged -= OnListsChanged;
             _appState.SelectedCellChanged -= OnSelectedCellChanged;
+            _appState.UnifyColorScaleChanged -= OnUnifyChanged;
         }
         _appState = state;
+        _appState.UnifyColorScaleChanged += OnUnifyChanged;
+        SyncUnifyCheck();
         _appState.DatasetsChanged += OnListsChanged;
         _appState.LoadChanged += OnListsChanged;
         _appState.CellSelectionsChanged += OnListsChanged;
@@ -105,6 +113,14 @@ public partial class DataSelectorPanel : VBoxContainer
         if (_refreshQueued) return;
         _refreshQueued = true;
         Callable.From(() => { _refreshQueued = false; RefreshAll(); }).CallDeferred();
+    }
+
+    private void OnUnifyChanged(object? sender, EventArgs e) => SyncUnifyCheck();
+
+    private void SyncUnifyCheck()
+    {
+        if (_unifyCheck is null || _appState is null) return;
+        _unifyCheck.SetPressedNoSignal(_appState.UnifyColorScale);
     }
 
     private void OnSelectedCellChanged(object? sender, EventArgs e)
