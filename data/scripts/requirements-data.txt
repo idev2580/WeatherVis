@@ -4,3 +4,4 @@ zarr
 gcsfs
 fsspec
 numpy
+netCDF4

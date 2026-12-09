@@ -19,6 +19,11 @@ uniform int grid_h = 9;
 uniform float merc_y_max = 3.1313013315;
 uniform vec3 color_missing : source_color = vec3(0.5, 0.5, 0.5);
 uniform vec3 color_bg : source_color = vec3(0.09, 0.11, 0.14);
+// Shared planar zoom/pan (A-31): screen UV -> map UV. Same formula as
+// MapView.ToMap in C# (scripts/Core/MapView.cs); keep them in sync.
+uniform float map_zoom = 1.0;
+uniform vec2 map_center = vec2(0.5, 0.5);
+vec2 map_uv(vec2 screen_uv) { return map_center + (screen_uv - 0.5) / map_zoom; }
 
 // Viridis stops (A-9). Keep identical in every earth_*.gdshader + colorbar.
 vec3 viridis(float t) {
@@ -49,8 +54,9 @@ vec2 grid_lookup(float lat, float lon) {
 void fragment() {
 	vec3 col = color_bg;
 	if (has_data) {
-		float x = (UV.x * 2.0 - 1.0) * PI;
-		float y = (0.5 - UV.y) * 2.0 * merc_y_max;
+		vec2 uv = map_uv(UV);
+		float x = (uv.x * 2.0 - 1.0) * PI;
+		float y = (0.5 - uv.y) * 2.0 * merc_y_max;
 		float lat = degrees(atan(sinh(y)));
 		if (abs(lat) <= 85.0 + 0.0001) {
 			float lon = mod(degrees(x), 360.0);

@@ -1107,6 +1107,98 @@ Check(Math.Abs(TimeUtils.LeadHoursPerUnit("nanoseconds") * 6 * 3.6e12 - 6) < 1e-
         !TimeUtils.TryParse("내일", TimeUtils.CanonicalUnits, out _), "숫자 입력도 받고, 엉터리는 거부");
 }
 
+// --- A-31: 평면 확대·이동 (MapView, 모든 셀 공유) ---
+{
+    bool Near(double x, double y) => Math.Abs(x - y) < 1e-9;
+    var id = MapView.Identity;
+    var (iu, iv) = id.ToMap(0.3, 0.8);
+    Check(Near(iu, 0.3) && Near(iv, 0.8), "확대·이동: 1배에서는 화면 UV = 지도 UV");
+    Check(id.Pan(0.2, -0.1) == id, "확대·이동: 1배에서는 이동해도 그대로(지도 끝에서 멈춤)");
+    var z = id.ZoomAt(0.25, 0.75, 4);
+    var (zu, zv) = z.ToMap(0.25, 0.75);
+    Check(Near(z.Zoom, 4) && Near(zu, 0.25) && Near(zv, 0.75), "확대·이동: 휠 확대는 마우스 아래 지점을 고정");
+    var (cu, cv) = z.ToMap(0.5, 0.5);
+    Check(Near(cu, z.CenterU) && Near(cv, z.CenterV), "확대·이동: 화면 중심 = 중심 좌표");
+    var edge = id.ZoomAt(0.0, 0.0, 4);
+    var (eu, ev) = edge.ToMap(0, 0);
+    Check(Near(eu, 0) && Near(ev, 0), "확대·이동: 모서리에서 확대하면 지도 모서리가 고정");
+    var far = z.Pan(5, 5);
+    var (fu0, fv0) = far.ToMap(0, 0);
+    var (fu1, fv1) = far.ToMap(1, 1);
+    Check(fu0 >= -1e-12 && fv0 >= -1e-12 && fu1 <= 1 + 1e-12 && fv1 <= 1 + 1e-12 && Near(fu0, 0) && Near(fv0, 0),
+        "확대·이동: 크게 끌어도 보이는 영역이 지도 밖으로 안 나감");
+    var moved = z.Pan(-0.1, 0);
+    Check(Near(moved.CenterU, z.CenterU + 0.1 / 4), "확대·이동: 왼쪽으로 끌면 오른쪽 지역이 보임");
+    Check(Near(id.ZoomAt(0.5, 0.5, 1000).Zoom, MapView.MaxZoom) && Near(z.ZoomAt(0.5, 0.5, 0.001).Zoom, 1),
+        "확대·이동: 배율은 1~32배로 제한");
+    var back = z.ZoomAt(0.9, 0.1, 0.25);
+    Check(back == MapView.Identity, "확대·이동: 1배로 축소하면 전체 지도로 돌아옴");
+
+    var st = new AppState();
+    int events = 0;
+    st.MapViewChanged += (_, _) => events++;
+    st.ZoomMapAt(0.5, 0.5, 2);
+    st.PanMap(0.1, 0);
+    Check(st.MapView.Zoom == 2 && events == 2, "확대·이동: AppState가 공유 상태를 바꾸고 알림");
+    st.SetProjection(EarthProjectionMode.Mercator);
+    Check(st.MapView == MapView.Identity, "확대·이동: 투영을 바꾸면 전체 지도로 초기화");
+    st.ZoomMapAt(0.5, 0.5, 3);
+    st.ResetMapView();
+    Check(st.MapView == MapView.Identity, "확대·이동: 더블클릭 초기화");
+    // 호버 역변환: 확대 상태에서도 셰이더와 같은 지도 UV로 위경도를 구한다.
+    var zz = MapView.Identity.ZoomAt(0.5, 0.5, 2);
+    var (hu, hv) = zz.ToMap(1.0, 0.5);
+    Check(EarthProjection.TryInverse(EarthProjectionMode.Equiangular, hu, hv, 2, out double mvLat, out double mvLon) &&
+          Math.Abs(mvLat) < 1e-9 && Math.Abs(mvLon - 90) < 1e-9, "확대·이동: 2배 확대 시 화면 오른쪽 끝 = 경도 90°");
+}
+
+// --- A-32: 터치패드 스크롤·핀치도 휠과 같은 확대·축소 ---
+{
+    bool Near(double x, double y) => Math.Abs(x - y) < 1e-9;
+    Check(Near(ZoomSteps.FromWheel(true, 0), 1) && Near(ZoomSteps.FromWheel(false, 0), -1),
+        "터치패드: 휠 한 칸 = ±1단계(Factor 없음)");
+    Check(Near(ZoomSteps.FromWheel(true, 0.25), 0.25), "터치패드: 부드러운 휠은 Factor만큼");
+    Check(ZoomSteps.FromPan(-2) > 0 && ZoomSteps.FromPan(3) < 0 && ZoomSteps.FromPan(0) == 0,
+        "터치패드: 두 손가락 위로 = 확대, 아래로 = 축소(휠과 같은 방향)");
+    Check(Near(ZoomSteps.FromMagnify(ZoomSteps.StepFactor), 1) && ZoomSteps.FromMagnify(0.8) < 0 &&
+          ZoomSteps.FromMagnify(0) == 0, "터치패드: 핀치 벌리기 = 확대, 모으기 = 축소");
+    Check(Near(ZoomSteps.MapFactor(1), 1 / 0.9) && Near(ZoomSteps.SphereDistanceFactor(1), 0.9),
+        "터치패드: 1단계 = 기존 휠 한 칸(평면 ×1/0.9, 구면 거리 ×0.9)");
+    var pinched = MapView.Identity.ZoomAt(0.3, 0.6, ZoomSteps.MapFactor(ZoomSteps.FromMagnify(2.0)));
+    Check(Near(pinched.Zoom, 2), "터치패드: 핀치 2배 = 지도 2배");
+}
+
+// --- A-33: 같은 변수의 raw/mean 컬러 스케일 통일 ---
+{
+    var cells = new CellRange?[]
+    {
+        new CellRange("temperature", DerivedKind.Raw, 200, 300),      // ERA5 GT, 850hPa
+        new CellRange("temperature", DerivedKind.Raw, 190, 240),      // NeuralGCM 결정론, 50hPa
+        new CellRange("temperature", DerivedKind.Mean, 210, 310),     // 앙상블 평균
+        new CellRange("temperature", DerivedKind.CRPS, 0, 5),         // 유도값: 제외
+        new CellRange("geopotential", DerivedKind.Raw, 1000, 2000),   // 다른 변수
+        null,                                                         // 아직 데이터 없음
+    };
+    var off = ColorScale.Resolve(cells, false);
+    Check(off[0] == (200, 300) && off[1] == (190, 240) && off[2] == (210, 310),
+        "컬러 통일: 끄면 셀마다 자기 범위");
+    var on = ColorScale.Resolve(cells, true);
+    Check(on[0] == (190, 310) && on[1] == (190, 310) && on[2] == (190, 310),
+        "컬러 통일: 켜면 같은 변수 raw·mean(데이터셋·레벨 무관)이 합친 범위를 공유");
+    Check(on[3] == (0, 5), "컬러 통일: squared_error/variance/CRPS는 제외");
+    Check(on[4] == (1000, 2000), "컬러 통일: 다른 변수는 따로");
+    Check(on[5] is null, "컬러 통일: 데이터 없는 셀은 범위 없음, 다른 셀 범위에 영향 없음");
+    var member = ColorScale.Resolve(new CellRange?[] {
+        new CellRange("t", DerivedKind.Raw, 0, 1), new CellRange("t", DerivedKind.Raw, 5, 6) }, true);
+    Check(member[0] == (0, 6) && member[1] == (0, 6), "컬러 통일: 앙상블 멤버 raw도 포함");
+    var st = new AppState();
+    int n = 0;
+    st.UnifyColorScaleChanged += (_, _) => n++;
+    Check(!st.UnifyColorScale, "컬러 통일: 기본값은 꺼짐");
+    st.SetUnifyColorScale(true); st.SetUnifyColorScale(true);
+    Check(st.UnifyColorScale && n == 1, "컬러 통일: 켜면 한 번만 알림");
+}
+
 Console.WriteLine(failures == 0 ? "ALL PASS" : $"{failures} FAILURES");
 return failures;
 

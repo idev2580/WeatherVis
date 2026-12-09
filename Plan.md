@@ -366,6 +366,32 @@ scenes/*.tscn ──signal──▶ scripts/*.cs (AppState, DatasetRegistry, Loa
 - [x] Load 패널: Lead cap 행을 없애고, 도움말을 모드별 의미로 다시 쓴다. HelpDialog도 고친다.
 - [x] 검증: 회귀, 실데이터 재현(ERA5 + NeuralGCM 앙상블), 헤드리스·GPU 스모크, 스크린샷.
 
+### Plan 24. netCDF 읽기 + 샘플 netCDF 변환 (A-28, A-29) — [x] 완료 (2026-12-09, 네이티브 parity 8/8·C# Import 8/8·회귀 ALL PASS. NativeSmoke는 Godot 4.7 .NET 부재로 미실행. 로그: `agents-logs/20261209-12:32-plan-24-netcdf-static-link-convert-1.md`)
+
+- [x] 네이티브: `native/cmake/netcdf_static.cmake`에서 HDF5 1.14.6·netcdf-c 4.9.3을 ExternalProject로 정적 빌드(zlib은 TensorStore가 빌드한 것을 공유)하고 `weather_vis_zarr`에 링크한다.
+- [x] 네이티브: `wz_open`이 경로가 파일이면 netCDF(`nc_open`)로 연다. `wz_schema_json`/`wz_read_f32`/`wz_read_f64`는 같은 C ABI로 netCDF 변수(차원 이름·dtype·문자열 속성·`time` units)를 내보낸다(`native/src/netcdf_backend.cpp`).
+- [x] C#: Import 다이얼로그가 디렉터리(zarr)와 `.nc` 파일을 모두 고를 수 있게 한다(FileDialog OPEN_ANY). Dataset 이름은 기존처럼 파일 이름 그대로다.
+- [x] 변환: `data/scripts/zarr_to_netcdf.py`(zarr 배열 단위 복사 + netCDF4, zlib 압축, zarr 청크 유지) 추가, `requirements-data.txt`에 `netCDF4` 추가. `data/samples`의 zarr 8종을 전부 `.nc`로 변환했다(zarr 유지).
+- [x] 검증: 네이티브 빌드, zarr/netCDF 값 일치(네이티브 ctypes), C# `DatasetRegistry.Build` Import, 기존 회귀. `NativeSmoke`에 netCDF parity 검사 추가.
+
+### Plan 25. 평면 확대·축소·이동 (A-31) — [x] 완료 (2026-12-09, 회귀 ALL PASS(확대·이동 13항목)·빌드 오류 0. NativeSmoke/실제 마우스 조작은 Godot 4.7 .NET 부재로 미실행. 로그: `agents-logs/20261209-13:20-plan-25-flat-zoom-pan-shared-1.md`)
+
+- [x] `scripts/Core/MapView.cs`: 화면 UV → 지도 UV(`중심 + (UV − 0.5) / 배율`), 마우스 위치 고정 확대, 드래그 이동, 1~32배·지도 끝 제한.
+- [x] `AppState`: 공유 `MapView` + `MapViewChanged`, `ZoomMapAt`/`PanMap`/`ResetMapView`. 투영을 바꾸면 전체 지도로 초기화.
+- [x] 평면 셰이더 4종: `map_zoom`/`map_center` 유니폼과 `map_uv()`로 같은 변환. 구면 셰이더는 그대로.
+- [x] `Visualization`: 평면에서 휠 확대·드래그 이동·더블클릭 초기화, 호버 위경도도 같은 변환으로 계산. 안내 문구, HelpDialog, README.
+- [x] 검증: 회귀(MapView 수식·AppState 공유·호버 역변환), NativeSmoke에 셀별 셰이더 파라미터 공유 검사 추가.
+- [x] 후속(A-32): 터치패드 두 손가락 스크롤·핀치도 확대·축소(평면·구면). `scripts/Core/ZoomSteps.cs`.
+
+### Plan 26. 같은 변수 컬러 스케일 통일 옵션 (A-33) — [x] 완료 (2026-12-09, 회귀 ALL PASS(신규 8항목)·빌드 오류 0. NativeSmoke는 Godot 4.7 .NET 부재로 미실행. 로그: `agents-logs/20261209-13:50-plan-26-unified-color-scale-1.md`)
+
+- [x] `scripts/Core/ColorScale.cs`: 셀별 자기 범위 → 표시 범위. 켜면 raw/mean을 변수 이름으로 묶어 합친 범위.
+- [x] `AppState.UnifyColorScale` + `UnifyColorScaleChanged`(기본 꺼짐).
+- [x] `Visualization`: `OwnRange`, `DisplayRange`, `ApplyColorRange`(컬러바 + 셰이더 v_min/v_max), `OwnRangeChanged`.
+- [x] `VisualizationPanel.ApplyColorScales`: 셀 범위가 바뀌거나 옵션이 바뀌면 모든 셀의 표시 범위를 다시 정한다.
+- [x] `DataSelectorPanel`: 맨 위 체크박스 `UnifyColorCheck`. HelpDialog, README.
+- [x] 검증: 회귀(묶는 규칙·제외 대상·멤버 포함·기본값), NativeSmoke(ERA5 50hPa + NeuralGCM 1000hPa temperature를 체크박스로 켜고 끄기).
+
 ## Validation Plan
 
 - `dotnet build` + `godot --headless --import` (스캐폴드/매 단계).

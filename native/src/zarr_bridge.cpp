@@ -4,11 +4,13 @@
 // (4.7) and TensorStore headers/libs at build time.
 
 #include "zarr_bridge.h"
+#include "netcdf_backend.h"
 
 #include <cstring>
 #include <filesystem>
 #include <fstream>
 #include <cstdio>
+#include <memory>
 #include <mutex>
 #include <sstream>
 #include <string>
@@ -47,6 +49,8 @@ struct CachedArray {
 struct Session {
   std::string group_path;
   std::unordered_map<std::string, CachedArray> arrays;  // array name -> open store
+  // Set when group_path is a netCDF file (A-28); zarr fields are unused then.
+  std::unique_ptr<wz::NetcdfFile> netcdf;
 };
 
 std::mutex g_mutex;
@@ -177,8 +181,14 @@ extern "C" {
 WZ_API int64_t wz_open(const char *group_path) {
   if (!group_path) return 0;
   std::lock_guard<std::mutex> lock(g_mutex);
+  Session session{std::string(group_path), {}, nullptr};
+  // A regular file is a netCDF file; a directory is a zarr group.
+  if (wz::IsNetcdfPath(session.group_path)) {
+    session.netcdf.reset(wz::NetcdfFile::Open(session.group_path));
+    if (!session.netcdf) return 0;
+  }
   int64_t handle = g_next_handle++;
-  g_sessions.emplace(handle, Session{std::string(group_path), {}});
+  g_sessions.emplace(handle, std::move(session));
   return handle;
 }
 
@@ -192,6 +202,17 @@ WZ_API int64_t wz_schema_json(int64_t handle, char *out, size_t cap) {
   auto sit = g_sessions.find(handle);
   if (sit == g_sessions.end()) return 0;
   Session &session = sit->second;
+
+  if (session.netcdf) {
+    std::string text = session.netcdf->SchemaJson();
+    int64_t needed = static_cast<int64_t>(text.size() + 1);
+    if (out && cap > 0) {
+      size_t n = std::min(cap - 1, text.size());
+      memcpy(out, text.data(), n);
+      out[n] = '\0';
+    }
+    return needed;
+  }
 
   std::stringstream json;
   json << "{\"arrays\":[";
@@ -251,6 +272,8 @@ int ReadSlab(int64_t handle, const char *var, const int64_t *origin, const int64
   std::lock_guard<std::mutex> lock(g_mutex);
   auto sit = g_sessions.find(handle);
   if (sit == g_sessions.end()) return WZ_ERR_HANDLE;
+  if (sit->second.netcdf)
+    return sit->second.netcdf->Read(var, origin, shape, rank, out, out_len, as_double);
   CachedArray *cached = GetOrOpenArray(sit->second, var);
   if (!cached) return WZ_ERR_OPEN;
   auto &store = cached->store;

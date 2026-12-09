@@ -103,6 +103,40 @@ public sealed class AppState
 
     public void ResetSphereCamera() => SetSphereCamera(0, 0, EarthProjection.SphereCamDist);
 
+    /// <summary>Zoom/pan of the planar views, shared by all cells (A-31).</summary>
+    public MapView MapView { get; private set; } = MapView.Identity;
+    public event EventHandler? MapViewChanged;
+
+    public void SetMapView(MapView view)
+    {
+        var clamped = MapView.Clamped(view.Zoom, view.CenterU, view.CenterV);
+        if (clamped == MapView) return;
+        MapView = clamped;
+        MapViewChanged?.Invoke(this, EventArgs.Empty);
+    }
+
+    /// <summary>Wheel zoom about the screen UV under the mouse.</summary>
+    public void ZoomMapAt(double su, double sv, double factor) => SetMapView(MapView.ZoomAt(su, sv, factor));
+
+    /// <summary>Drag pan by a screen-UV delta; no-op at 1x (whole map visible).</summary>
+    public void PanMap(double dsu, double dsv) => SetMapView(MapView.Pan(dsu, dsv));
+
+    public void ResetMapView() => SetMapView(MapView.Identity);
+
+    /// <summary>
+    /// A-33: raw/mean cells of the same variable share one color scale
+    /// (see <see cref="ColorScale"/>). Off by default.
+    /// </summary>
+    public bool UnifyColorScale { get; private set; }
+    public event EventHandler? UnifyColorScaleChanged;
+
+    public void SetUnifyColorScale(bool on)
+    {
+        if (UnifyColorScale == on) return;
+        UnifyColorScale = on;
+        UnifyColorScaleChanged?.Invoke(this, EventArgs.Empty);
+    }
+
     /// <summary>Display units for valid times (e.g. "hours since 1959-01-01").</summary>
     public string TimeUnit { get; private set; } = string.Empty;
 
@@ -256,6 +290,8 @@ public sealed class AppState
     {
         if (Projection == mode) return;
         Projection = mode;
+        // Map UV means a different place in each projection: start the new one whole.
+        MapView = MapView.Identity;
         ProjectionChanged?.Invoke(this, EventArgs.Empty);
     }
 

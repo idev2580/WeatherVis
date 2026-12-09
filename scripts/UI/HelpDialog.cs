@@ -9,7 +9,7 @@ public partial class HelpDialog : AcceptDialog
 {
     private const string HelpText =
         "[b]Workflow[/b]\n" +
-        "[b]1. Import[/b] — Left panel > Data Import. Pick a zarr store path. The time " +
+        "[b]1. Import[/b] — Left panel > Data Import. Pick a zarr store (folder) or a netCDF file (.nc). The time " +
         "convention (Valid-time: time is valid; Init-time: valid = time + lead) is detected " +
         "from the store; when it cannot be, Init-time is assumed and marked \"estimated\" — " +
         "unfold \"Change time convention\" to override. Choose the ensemble member dim when asked.\n" +
@@ -24,7 +24,9 @@ public partial class HelpDialog : AcceptDialog
         "(and member for ensemble raw or squared_error). Nothing is shown until every field " +
         "is chosen. The data is read in the background (Cancel keeps the previous channel); " +
         "cells showing the same channel share one copy. squared_error / crps against a ground truth on " +
-        "another grid regrid the truth to the forecast grid (area-weighted); the cell title says so.\n" +
+        "another grid regrid the truth to the forecast grid (area-weighted); the cell title says so. " +
+        "\"Same color scale per variable (raw / mean)\" makes every raw or mean cell of a variable " +
+        "(any dataset, any level, ensemble members included) use one min/max: the range over those cells.\n" +
         "[b]5. Playback[/b] — Top bar: first / previous / play-pause / next / last / repeat, " +
         "frame number (type one + Enter) and speed. Two bars share one time axis: Valid = the " +
         "time shown (ground truth and forecast field), Init = the forecast's init time (last " +
@@ -40,6 +42,9 @@ public partial class HelpDialog : AcceptDialog
         "- Projection is shared by all cells (Screen Split): " +
         "Sphere | Equiangular | Mercator | Robinson | Mollweide.\n" +
         "- Sphere: drag with left mouse to rotate all cells, scroll to zoom, double-click to reset.\n" +
+        "- Touchpad: two-finger scroll or pinch zooms (both views); click-drag pans/rotates.\n" +
+        "- Flat maps: scroll to zoom about the mouse (1x-32x), drag to pan when zoomed, double-click to reset. " +
+        "All cells follow; panning stops at the map edges; switching projection shows the whole map.\n" +
         "- Hover a cell to read lat/lon and the grid value (same math as the shader).\n" +
         "- Gray cells mean missing data (NaN). The colorbar shows the value range.\n\n" +
         "[b]Memory and cache[/b]\n" +

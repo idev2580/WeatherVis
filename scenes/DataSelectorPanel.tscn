@@ -5,6 +5,12 @@
 [node name="DataSelectorPanel" type="VBoxContainer"]
 script = ExtResource("1_sel")
 
+[node name="UnifyColorCheck" type="CheckBox" parent="."]
+layout_mode = 2
+tooltip_text = "On: every cell showing raw or mean of the same variable (any dataset, any level) uses one color scale — the min/max over those cells."
+text = "Same color scale per variable (raw / mean)"
+autowrap_mode = 2
+
 [node name="CellList" type="VBoxContainer" parent="."]
 layout_mode = 2
 

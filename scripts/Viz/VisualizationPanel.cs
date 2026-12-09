@@ -25,21 +25,45 @@ public partial class VisualizationPanel : GridContainer
 
     public override void _ExitTree()
     {
-        if (_state is not null)
-            _state.SplitChanged -= OnSplitChanged;
+        if (_state is null) return;
+        _state.SplitChanged -= OnSplitChanged;
+        _state.UnifyColorScaleChanged -= OnUnifyChanged;
     }
 
     /// <summary>Shares one <see cref="AppState"/>.</summary>
     public void Bind(AppState state)
     {
         if (_state is not null)
+        {
             _state.SplitChanged -= OnSplitChanged;
+            _state.UnifyColorScaleChanged -= OnUnifyChanged;
+        }
         _state = state;
         _state.SplitChanged += OnSplitChanged;
+        _state.UnifyColorScaleChanged += OnUnifyChanged;
         Rebuild();
     }
 
     private void OnSplitChanged(object? sender, EventArgs e) => Rebuild();
+    private void OnUnifyChanged(object? sender, EventArgs e) => ApplyColorScales();
+
+    /// <summary>
+    /// A-33: gives every cell its displayed range — its own, or the shared
+    /// range of its variable when the unify option is on. Runs whenever a
+    /// cell's own range changes, so the shared scale follows cell picks.
+    /// </summary>
+    public void ApplyColorScales()
+    {
+        if (_state is null) return;
+        var cells = new System.Collections.Generic.List<Visualization>();
+        foreach (var child in GetChildren())
+            if (child is Visualization v && !v.IsQueuedForDeletion()) cells.Add(v);
+        var ranges = new CellRange?[cells.Count];
+        for (int i = 0; i < cells.Count; i++) ranges[i] = cells[i].OwnRange;
+        var resolved = ColorScale.Resolve(ranges, _state.UnifyColorScale);
+        for (int i = 0; i < cells.Count; i++)
+            if (resolved[i] is { } r) cells[i].ApplyColorRange(r.Min, r.Max);
+    }
 
     private void Rebuild()
     {
@@ -54,7 +78,9 @@ public partial class VisualizationPanel : GridContainer
         {
             var viz = CellScene.Instantiate<Visualization>();
             AddChild(viz);
+            viz.OwnRangeChanged += ApplyColorScales;
             viz.Bind(_state, cell, Textures);
         }
+        ApplyColorScales();
     }
 }

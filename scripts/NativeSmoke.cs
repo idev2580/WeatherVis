@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using System;
 using System.Linq;
 using Godot;
@@ -65,6 +66,7 @@ public partial class NativeSmoke : Node
                         throw new Exception($"Values mismatch: {array.Name}");
                 }
             }
+            CheckNetcdfParity();
             await CheckConventionDetection(main);
             using (var reader = new NativeZarrReader())
                 state.Registry.Import(reader, ProjectSettings.GlobalizePath(
@@ -134,6 +136,21 @@ public partial class NativeSmoke : Node
                 await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
                 await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
             }
+            // A-31: planar zoom/pan is shared by every cell's shader.
+            state.SetProjection(EarthProjectionMode.Robinson);
+            state.ZoomMapAt(0.25, 0.25, 4);
+            state.PanMap(-0.05, 0.02);
+            await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+            foreach (var child in panel.GetChildren())
+            {
+                var rect = (ColorRect)((Node)child).FindChild("EarthRect", true, false);
+                var mat = (ShaderMaterial)rect.Material;
+                if (Math.Abs((double)mat.GetShaderParameter("map_zoom") - state.MapView.Zoom) > 1e-6 ||
+                    (((Vector2)mat.GetShaderParameter("map_center")) -
+                     new Vector2((float)state.MapView.CenterU, (float)state.MapView.CenterV)).Length() > 1e-5)
+                    throw new Exception("A cell did not follow the shared planar zoom/pan.");
+            }
+            state.ResetMapView();
             state.SetProjection(EarthProjectionMode.Sphere);
             foreach (var split in new[] { (Rows: 1, Cols: 3), (Rows: 3, Cols: 1) })
             {
@@ -212,6 +229,75 @@ public partial class NativeSmoke : Node
     /// store carries no clue (estimated Init-time); the fixtures say
     /// "valid time". Skips the large WB2 samples when they are absent.
     /// </summary>
+    /// <summary>
+    /// A-28/A-29: each converted .nc sample must expose the same arrays, dims
+    /// and values through the bridge as its zarr source. An array whose dim is
+    /// unlimited in netCDF (the dim length differs across arrays in the zarr)
+    /// may be longer there; the extra rows must read as NaN.
+    /// </summary>
+    private static void CheckNetcdfParity()
+    {
+        foreach (string stem in new[] { "mini_gt", "mini_forecast", "mini_ensemble", "wb2_era5_64x32_sample" })
+        {
+            string zarrPath = ProjectSettings.GlobalizePath($"res://data/samples/{stem}.zarr");
+            string ncPath = ProjectSettings.GlobalizePath($"res://data/samples/{stem}.nc");
+            if (!System.IO.File.Exists(ncPath))
+                throw new Exception($"netCDF sample missing: {ncPath} (run data/scripts/zarr_to_netcdf.py)");
+            using var zr = new NativeZarrReader();
+            using var nr = new NativeZarrReader();
+            var zs = zr.Open(zarrPath);
+            var ns = nr.Open(ncPath);
+            if (zs.TimeUnits != ns.TimeUnits)
+                throw new Exception($"{stem}: time units differ ('{zs.TimeUnits}' vs '{ns.TimeUnits}').");
+            foreach (var za in zs.Arrays)
+            {
+                var na = ns.Arrays.SingleOrDefault(a => a.Name == za.Name)
+                    ?? throw new Exception($"{stem}.nc lacks array {za.Name}.");
+                if (!na.DimNames.SequenceEqual(za.DimNames) || na.Dtype != za.Dtype)
+                    throw new Exception($"{stem}.nc: {za.Name} dims/dtype differ.");
+                if (na.Shape.Zip(za.Shape).Any(p => p.First < p.Second))
+                    throw new Exception($"{stem}.nc: {za.Name} is shorter than in zarr.");
+                foreach (var (k, v) in za.Attrs ?? new Dictionary<string, string>())
+                    if (na.Attr(k) != v)
+                        throw new Exception($"{stem}.nc: {za.Name} attr {k} differs.");
+                int count = checked((int)za.Shape.Aggregate(1L, (a, b) => a * b));
+                var want = new double[count];
+                var got = new double[count];
+                zr.ReadF64(za.Name, new long[za.Shape.Length], za.Shape, want);
+                nr.ReadF64(za.Name, new long[za.Shape.Length], za.Shape, got);
+                for (int i = 0; i < count; i++)
+                    if (!(want[i].Equals(got[i])))
+                        throw new Exception($"{stem}.nc: {za.Name}[{i}] = {got[i]}, zarr {want[i]}.");
+                if (!na.Shape.SequenceEqual(za.Shape))
+                {
+                    var origin = new long[na.Shape.Length];
+                    var extra = (long[])na.Shape.Clone();
+                    for (int d = 0; d < na.Shape.Length; d++)
+                        if (na.Shape[d] != za.Shape[d]) { origin[d] = za.Shape[d]; extra[d] = na.Shape[d] - za.Shape[d]; }
+                    var tail = new float[checked((int)extra.Aggregate(1L, (a, b) => a * b))];
+                    nr.ReadF32(za.Name, origin, extra, tail);
+                    if (tail.Any(v => !float.IsNaN(v)))
+                        throw new Exception($"{stem}.nc: {za.Name} rows beyond zarr extent are not NaN.");
+                }
+            }
+            // Import builds the same dataset from either format.
+            var registry = new DatasetRegistry();
+            var options = new ImportOptions(TimeConvention.ValidTime);
+            WeatherDataset fromZarr, fromNc;
+            using (var r = new NativeZarrReader()) fromZarr = registry.Build(r, zarrPath, options);
+            using (var r = new NativeZarrReader()) fromNc = registry.Build(r, ncPath, options);
+            if (fromZarr.Kind != fromNc.Kind || fromZarr.EnsembleDim != fromNc.EnsembleDim ||
+                !fromZarr.InitTimes.SequenceEqual(fromNc.InitTimes) ||
+                !fromZarr.Latitudes.SequenceEqual(fromNc.Latitudes) ||
+                !fromZarr.Longitudes.SequenceEqual(fromNc.Longitudes) ||
+                !fromZarr.Levels.SequenceEqual(fromNc.Levels) ||
+                !fromZarr.LeadHours.SequenceEqual(fromNc.LeadHours) ||
+                !fromZarr.MemberIds.SequenceEqual(fromNc.MemberIds) ||
+                !fromZarr.Variables.Select(v => v.Name).SequenceEqual(fromNc.Variables.Select(v => v.Name)))
+                throw new Exception($"{stem}: netCDF import differs from zarr import.");
+        }
+    }
+
     private async Task CheckConventionDetection(Main main)
     {
         string Res(string name) => ProjectSettings.GlobalizePath("res://data/samples/" + name);
@@ -551,6 +637,38 @@ public partial class NativeSmoke : Node
         GD.Print($"PLAYER PASS: icons, Space/←/→/Home/End/R, typing guard, 1-based entry, 8 fps, {bar.Ticks.Count} ticks, snap, tooltip '{tip}'.");
     }
 
+    /// <summary>
+    /// A-33: with the DataSelector switch on, ERA5 and NeuralGCM temperature
+    /// cells (raw, different levels) share one min/max; off restores their own.
+    /// </summary>
+    private async Task CheckUnifiedColorScale(Main main, WeatherDataset era5, WeatherDataset ngcm)
+    {
+        var state = main.State;
+        var saved = state.CellSelections.ToList();
+        state.TrySetCellSelection(0, new ChannelSelection(era5.Id, 0, "temperature", DerivedKind.Raw, ChannelSelection.NoMember));
+        state.TrySetCellSelection(1, new ChannelSelection(ngcm.Id, 12, "temperature", DerivedKind.Raw, ChannelSelection.NoMember));
+        state.EnsureChannels(() => new NativeZarrReader());
+        for (int f = 0; f < 4; f++) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+        var panel = (GridContainer)main.FindChild("VisualizationPanel", true, false);
+        var cells = panel.GetChildren().OfType<Viz.Visualization>().ToArray();
+        var own0 = cells[0].OwnRange ?? throw new Exception("Cell 1 has no data for the color-scale check.");
+        var own1 = cells[1].OwnRange ?? throw new Exception("Cell 2 has no data for the color-scale check.");
+        if (cells[0].DisplayRange != (own0.Min, own0.Max) || cells[1].DisplayRange != (own1.Min, own1.Max))
+            throw new Exception("With the switch off, cells must use their own ranges.");
+        var check = (CheckBox)main.FindChild("UnifyColorCheck", true, false);
+        check.ButtonPressed = true; // emits Toggled like a click
+        await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+        var shared = (Math.Min(own0.Min, own1.Min), Math.Max(own0.Max, own1.Max));
+        if (!state.UnifyColorScale || cells[0].DisplayRange != shared || cells[1].DisplayRange != shared)
+            throw new Exception($"Unified scale not shared: {cells[0].DisplayRange} / {cells[1].DisplayRange}, expected {shared}.");
+        check.ButtonPressed = false;
+        await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+        if (cells[0].DisplayRange != (own0.Min, own0.Max) || cells[1].DisplayRange != (own1.Min, own1.Max))
+            throw new Exception("Turning the switch off did not restore own ranges.");
+        for (int c = 0; c < saved.Count; c++) state.TrySetCellSelection(c, saved[c]);
+        for (int f = 0; f < 2; f++) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+    }
+
     /// <summary>A-23: 예보 재생 두 모드, 토글 버튼, 리드 라벨, 관측 바(같은 시간축).</summary>
     private async Task CheckPlaybackModes(Main main)
     {
@@ -599,6 +717,8 @@ public partial class NativeSmoke : Node
             Walk(leftPanel);
             throw new Exception($"Left panel widened after Load: {leftWidth} → {leftPanel.Size.X}. Widest: {string.Join("; ", wide)}");
         }
+
+        await CheckUnifiedColorScale(main, era5, ngcm);
 
         // 예보 고정(A-27): 00시 예보 하나, 리드 0h 없이 첫 리드(+12h) ~ Duration(+48h).
         if (!pb.HasForecast || pb.Mode != PlaybackMode.InitFixed || pb.ObsTime != init0 ||

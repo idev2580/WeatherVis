@@ -10,6 +10,7 @@ C# UI/계산 코드와 TensorStore C++ GDExtension을 **모두 빌드**해야 �
 - .NET **8 SDK 및 런타임** (`net8.0` 프로젝트). 새 SDK만 설치하면 8 런타임이 없을 수 있다.
 - Git, CMake 3.24 이상, Ninja, Python **3.10 이상**, C++20 컴파일러.
 - 처음 CMake 구성 시 TensorStore의 압축 라이브러리 등 하위 의존성을 인터넷으로 받는다. 충분한 디스크 공간과 빌드 시간을 확보한다.
+- netCDF 읽기용 HDF5 1.14.6·netcdf-c 4.9.3도 처음 빌드할 때 받아 정적으로 빌드하고 링크한다([native/cmake/netcdf_static.cmake](native/cmake/netcdf_static.cmake)). 실행 환경에 libnetcdf를 설치할 필요는 없다.
 - 모든 명령은 저장소 루트에서 실행한다. OS와 CPU 아키텍처가 Godot·.NET·네이티브 라이브러리에서 일치해야 한다.
 
 ### 의존성 소스 받기 (세 플랫폼 공통)
@@ -117,16 +118,22 @@ dotnet run --project tests/RegressionChecks
 직접 조작하려면 일반 앱을 실행하고:
 
 1. Import Dataset에서 `data/samples/wb2_era5_64x32_sample.zarr` 디렉터리를 선택한다.
+   netCDF 파일(`wb2_era5_64x32_sample.nc` 등)도 같은 방법으로 고를 수 있다(디렉터리는 zarr, 파일은 netCDF로 연다).
 2. Load 범위를 샘플의 6스텝(0~30시간)에 맞추고 Load한다. 시간 기준은 `hours since 1959-01-01`이다.
 3. 데이터 선택에서 GT / NoLevel / `2m_temperature` / raw를 고른다.
+   Data Selector 맨 위의 "Same color scale per variable (raw / mean)"을 켜면, 같은 변수를 raw·mean으로 보여 주는
+   모든 셀(데이터셋·레벨 무관, 앙상블 멤버 포함)이 그 셀들의 최소~최댓값을 합친 하나의 컬러 스케일을 쓴다.
 4. 행×열 분할과 5종 EarthModel을 바꾸고, 재생·프레임 이동·호버 값을 확인한다.
 
 사이드바는 Data Import / Data Load / Screen Split / Data Selector 카드로 구분된다.
 Rows/Columns는 직접 입력하거나 증감 버튼으로 변경한다. Cell별 설정 제목은 각 설정의 왼쪽에 있다.
 변수에 레벨 축이 없으면 Level은 `NoLevel`로 자동 지정되고 비활성화된다.
 Sphere에서 왼쪽 드래그로 모든 셀을 함께 회전하고, 휠로 확대·축소하며, 더블클릭으로 초기화한다.
+평면 투영에서도 휠로 마우스 위치를 중심으로 확대·축소(1~32배)하고, 확대 상태에서 왼쪽 드래그로 이동하며, 더블클릭으로 초기화한다.
+모든 셀이 함께 움직이고, 이동은 지도 끝에서 멈추며, 투영을 바꾸면 전체 지도로 돌아간다.
+터치패드에서는 두 손가락 상하 스크롤과 핀치가 확대·축소이고(평면·구면 공통), 이동·회전은 클릭-드래그다.
 
-WB2 샘플의 `temperature`는 2스텝만 포함되므로 나머지 시간의 회색 결측 표시는 정상이다.
+WB2 샘플의 `2m_temperature`와 `temperature`(13레벨)는 모두 6스텝(0~30시간)이다.
 Forecast/Ensemble 예제는 `mini_forecast.zarr`, `mini_ensemble.zarr`이며 Import에서 시간 컨벤션과 앙상블 차원을 지정한다.
 
 ## WB2 실데이터 받기
@@ -162,6 +169,20 @@ NeuralGCM 1.5°는 ERA5 1.5°와 함께 로드한다. NeuralGCM은 Import에서 
 .venv/bin/python data/scripts/download_wb2.py --variables 2m_temperature \
     --base-time 1979-01-01 --lead-hours 720 --step-hours 6
 ```
+
+## netCDF 샘플 만들기
+
+`data/samples`의 zarr 샘플을 같은 이름의 `.nc`(netCDF4, zlib 압축)로 변환한다. zarr는 그대로 둔다.
+`NativeSmoke`는 mini 3종과 `wb2_era5_64x32_sample`의 `.nc`가 zarr와 같은지 검사하므로 먼저 만들어 둔다.
+
+```sh
+./setup_venv.sh                                             # netCDF4 포함
+.venv/bin/python data/scripts/zarr_to_netcdf.py data/samples/*.zarr   # 이미 있으면 건너뜀, --overwrite로 다시
+```
+
+xarray를 거치지 않고 배열 단위로 그대로 옮긴다(이름·차원·속성·dtype·값 동일).
+zarr는 같은 차원이라도 배열마다 길이가 다를 수 있지만 netCDF는 차원 하나에 길이가 하나다. 그런 스토어를 만나면
+그 차원을 netCDF unlimited 차원으로 만들고, 짧은 배열의 나머지 칸은 NaN(결측)으로 읽힌다(현재 샘플에는 해당 없음).
 
 ## Release 및 문제 해결
 
