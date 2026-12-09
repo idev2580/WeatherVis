@@ -67,3 +67,12 @@
   - 같은 압축(blosc lz4 clevel 5)과 `.zattrs`를 유지했다. 샘플 256K → 568K.
 - `.nc` 재변환: 이제 `time`은 unlimited가 아닌 6칸 차원이다. 네이티브 parity PASS, C# Import PASS, 회귀 ALL PASS.
 - 문서: ADDITIONAL_SPEC A-2 주석 + A-30, README 샘플 설명 수정.
+
+## 후속: 의존성 받는 방식을 기존 방식으로 통일
+- 사용자 지적: godot-cpp·TensorStore는 `native/thirdparty/`에 고정 커밋으로 clone하는데, netcdf-c·HDF5만 CMake가
+  URL로 자동으로 받게 만들었고 README에도 기존 형식과 다르게 길게 적었다. 기존 방식을 따르지 않은 실수.
+- 변경: `native/thirdparty/hdf5-src`(tag hdf5_1.14.6, 7bf34044), `native/thirdparty/netcdf-c-src`(tag v4.9.3, 3a6b1deb)를 clone.
+  `netcdf_static.cmake`는 URL 다운로드 대신 `HDF5_SOURCE_DIR`/`NETCDF_SOURCE_DIR`(기본 thirdparty 경로)를 빌드하고,
+  없으면 README를 가리키는 오류를 낸다. `WZ_*_URL` 변수는 없앴다.
+- README: "의존성 소스 받기" 코드 블록에 clone/checkout 4줄과 설명 한 줄만 추가하고, 앞서 붙인 표·오프라인 안내 등은 지웠다.
+- 검증: 의존성 빌드 디렉터리를 지우고 다시 빌드(다운로드 단계 없음 확인), 네이티브 netCDF parity PASS.
