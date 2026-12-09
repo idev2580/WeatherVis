@@ -29,6 +29,7 @@ git -C native/thirdparty/netcdf-c-src checkout 3a6b1debf1557f07b606ce3653e44f0d7
 `native/thirdparty/`와 `native/build/`는 Git 추적 대상이 아니다.
 TensorStore의 하위 의존성은 CMake가 관리하며 별도 시스템 TensorStore 설치는 필요 없다.
 netCDF 읽기용 HDF5(1.14.6)와 netcdf-c(4.9.3)는 위 소스로 정적 빌드되므로 별도 설치가 필요 없다.
+Linux/macOS에서는 `./setup_all.sh`가 위 소스 받기, 네이티브 빌드(CPU 코어 수만큼 병렬), `.venv`, WB2 샘플 받기, netCDF 변환을 한 번에 한다.
 
 ## macOS (Apple Silicon / Intel)
 
