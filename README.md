@@ -9,7 +9,7 @@ C# UI/계산 코드와 TensorStore C++ GDExtension을 **모두 빌드**해야 �
 - Godot **4.7.2 .NET** 에디터 (일반판은 C# 실행 불가).
 - .NET **8 SDK 및 런타임** (`net8.0` 프로젝트). 새 SDK만 설치하면 8 런타임이 없을 수 있다.
 - Git, CMake 3.24 이상, Ninja, Python **3.10 이상**, C++20 컴파일러.
-- 처음 CMake 구성·빌드 시 TensorStore의 하위 의존성과 netcdf-c·HDF5 소스를 인터넷으로 받는다(아래 "의존성 소스 받기"). 충분한 디스크 공간과 빌드 시간을 확보한다.
+- 처음 CMake 구성 시 TensorStore의 압축 라이브러리 등 하위 의존성을 인터넷으로 받는다. 충분한 디스크 공간과 빌드 시간을 확보한다.
 - 모든 명령은 저장소 루트에서 실행한다. OS와 CPU 아키텍처가 Godot·.NET·네이티브 라이브러리에서 일치해야 한다.
 
 ### 의존성 소스 받기 (세 플랫폼 공통)
@@ -19,30 +19,16 @@ git clone https://github.com/godotengine/godot-cpp.git native/thirdparty/godot-c
 git -C native/thirdparty/godot-cpp checkout ed79ed472127e86f619d0ecc1274a943278d5257
 git clone https://github.com/google/tensorstore.git native/thirdparty/tensorstore-src
 git -C native/thirdparty/tensorstore-src checkout 5f3b76b9ec4e8c20ab2eae723d1a8bb5dbe87b8c
+git clone https://github.com/HDFGroup/hdf5.git native/thirdparty/hdf5-src
+git -C native/thirdparty/hdf5-src checkout 7bf340440909d468dbb3cf41f0ea0d87f5050cea
+git clone https://github.com/Unidata/netcdf-c.git native/thirdparty/netcdf-c-src
+git -C native/thirdparty/netcdf-c-src checkout 3a6b1debf1557f07b606ce3653e44f0d711203be
 ```
 
 고정된 커밋으로 재현한다. 이미 받은 경우 clone을 생략하고 checkout한다.
 `native/thirdparty/`와 `native/build/`는 Git 추적 대상이 아니다.
 TensorStore의 하위 의존성은 CMake가 관리하며 별도 시스템 TensorStore 설치는 필요 없다.
-
-netCDF 읽기([ADDITIONAL_SPEC](docs/ADDITIONAL_SPEC.md) A-28)용 라이브러리 두 개는 직접 받지 않는다.
-`cmake --build` 때 [native/cmake/netcdf_static.cmake](native/cmake/netcdf_static.cmake)가 아래 압축 파일을 받아
-SHA256을 검사하고, 정적 라이브러리로 빌드해 `weather_vis_zarr`에 링크한다. 결과물은 `native/build/cmake-*/netcdf-static/`에 생긴다.
-zlib은 TensorStore가 빌드한 것을 같이 쓴다. 실행 환경(Windows 포함)에 libnetcdf나 HDF5를 설치할 필요는 없다.
-
-| 라이브러리 | 버전 | 받는 곳 | SHA256 |
-|---|---|---|---|
-| HDF5 | 1.14.6 | `https://github.com/HDFGroup/hdf5/releases/download/hdf5_1.14.6/hdf5-1.14.6.tar.gz` | `e4defbac30f50d64e1556374aa49e574417c9e72c6b1de7a4ff88c4b1bea6e9b` |
-| netcdf-c | 4.9.3 | `https://github.com/Unidata/netcdf-c/archive/refs/tags/v4.9.3.tar.gz` | `990f46d49525d6ab5dc4249f8684c6deeaf54de6fec63a187e9fb382cc0ffdff` |
-
-인터넷 없이 빌드하려면 두 파일을 미리 받아 두고, CMake 구성 시 경로를 넘긴다(SHA256 검사는 그대로).
-
-```sh
-cmake -S native -B native/build/cmake-debug -G Ninja -DCMAKE_BUILD_TYPE=Release -DGODOTCPP_TARGET=template_debug \
-  -DWZ_HDF5_URL=/path/to/hdf5-1.14.6.tar.gz -DWZ_NETCDF_URL=/path/to/netcdf-c-4.9.3.tar.gz
-```
-
-Python 데이터 스크립트용 패키지(`xarray`, `zarr`, `netCDF4` 등)는 앱 빌드와 무관하며 `./setup_venv.sh`가 설치한다.
+netCDF 읽기용 HDF5(1.14.6)와 netcdf-c(4.9.3)는 위 소스로 정적 빌드되므로 별도 설치가 필요 없다.
 
 ## macOS (Apple Silicon / Intel)
 

@@ -1,6 +1,6 @@
 # netCDF 읽기용 netcdf-c + HDF5 정적 빌드 (ADDITIONAL_SPEC A-28).
 #
-# 두 라이브러리를 ExternalProject로 정적 빌드해 weather_vis_zarr에 링크한다.
+# native/thirdparty/의 두 소스를 ExternalProject로 정적 빌드해 weather_vis_zarr에 링크한다(다운로드 없음).
 # libnetcdf가 설치되지 않은 환경(특히 Windows)에서도 추가 설치 없이 동작하게 하기 위함이다.
 # zlib은 TensorStore가 이미 빌드한 것(ZLIB_zlib_impl, Chromium zlib)을 같이 쓴다.
 # 같은 공유 라이브러리 안에 zlib 사본이 둘 생기지 않게 하기 위해서다.
@@ -10,15 +10,14 @@
 
 include(ExternalProject)
 
-set(WZ_HDF5_VERSION 1.14.6)
-set(WZ_NETCDF_VERSION 4.9.3)
-# URL은 캐시 변수다. 오프라인 빌드 시 미리 받은 압축 파일 경로로 바꿀 수 있다(SHA256은 그대로 검사).
-set(WZ_HDF5_URL "https://github.com/HDFGroup/hdf5/releases/download/hdf5_${WZ_HDF5_VERSION}/hdf5-${WZ_HDF5_VERSION}.tar.gz"
-  CACHE STRING "HDF5 source archive (URL or local path)")
-set(WZ_HDF5_SHA256 e4defbac30f50d64e1556374aa49e574417c9e72c6b1de7a4ff88c4b1bea6e9b)
-set(WZ_NETCDF_URL "https://github.com/Unidata/netcdf-c/archive/refs/tags/v${WZ_NETCDF_VERSION}.tar.gz"
-  CACHE STRING "netcdf-c source archive (URL or local path)")
-set(WZ_NETCDF_SHA256 990f46d49525d6ab5dc4249f8684c6deeaf54de6fec63a187e9fb382cc0ffdff)
+# 소스는 godot-cpp·TensorStore와 같이 native/thirdparty/에 고정 커밋으로 받아 둔다(README "의존성 소스 받기").
+set(HDF5_SOURCE_DIR "${CMAKE_CURRENT_SOURCE_DIR}/thirdparty/hdf5-src" CACHE PATH "HDF5 source (hdf5-1.14.6)")
+set(NETCDF_SOURCE_DIR "${CMAKE_CURRENT_SOURCE_DIR}/thirdparty/netcdf-c-src" CACHE PATH "netcdf-c source (v4.9.3)")
+foreach(dir HDF5_SOURCE_DIR NETCDF_SOURCE_DIR)
+  if(NOT EXISTS "${${dir}}/CMakeLists.txt")
+    message(FATAL_ERROR "${dir} not found: ${${dir}} (see README: 의존성 소스 받기)")
+  endif()
+endforeach()
 
 if(NOT TARGET ZLIB_zlib_impl)
   message(FATAL_ERROR "netcdf_static.cmake: TensorStore zlib target ZLIB_zlib_impl not found")
@@ -64,9 +63,7 @@ set(WZ_DEP_COMMON_ARGS
   -DZLIB_USE_STATIC_LIBS=ON)
 
 ExternalProject_Add(wz_hdf5
-  URL "${WZ_HDF5_URL}"
-  URL_HASH SHA256=${WZ_HDF5_SHA256}
-  DOWNLOAD_EXTRACT_TIMESTAMP ON
+  SOURCE_DIR "${HDF5_SOURCE_DIR}"
   DEPENDS ZLIB_zlib_impl
   CMAKE_GENERATOR "${CMAKE_GENERATOR}"
   CMAKE_ARGS ${WZ_DEP_COMMON_ARGS}
@@ -89,9 +86,7 @@ ExternalProject_Add(wz_hdf5
   BUILD_BYPRODUCTS "${WZ_HDF5_LIB}" "${WZ_HDF5_HL_LIB}")
 
 ExternalProject_Add(wz_netcdf
-  URL "${WZ_NETCDF_URL}"
-  URL_HASH SHA256=${WZ_NETCDF_SHA256}
-  DOWNLOAD_EXTRACT_TIMESTAMP ON
+  SOURCE_DIR "${NETCDF_SOURCE_DIR}"
   DEPENDS wz_hdf5 ZLIB_zlib_impl
   CMAKE_GENERATOR "${CMAKE_GENERATOR}"
   CMAKE_ARGS ${WZ_DEP_COMMON_ARGS}
