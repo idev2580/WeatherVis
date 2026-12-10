@@ -398,6 +398,12 @@ scenes/*.tscn ──signal──▶ scripts/*.cs (AppState, DatasetRegistry, Loa
 - [x] `native/build/macos/arm64/template_release/weather_vis_zarr.dylib` 빌드(`cmake-release`).
 - [x] 서명: ad-hoc(프리셋 identity 비움, 공증 꺼짐). 팀원 1명에게만 전달하는 학기 프로젝트용.
 
+### Plan 28. macOS 미리보기 스타일 기상 앱 아이콘 제작 및 적용 — [x] 완료 (2026-12-10, SVG/ICNS 생성 및 32~1024px 렌더링·ImageIO 디코딩 검증. 로그: `agents-logs/20261210-18:27-plan-28-app-icon-preview-weather-1.md`)
+
+- [x] `assets/icons/app_icon.svg` 제작: macOS 미리보기(Preview) 스타일(흰 테두리 squircle 카드 + 우하단 금속 베젤·다크 핸들 확대경)에 기상 정보 시각화(WeatherVis Viridis 컬러맵 기반 기상장, 위경도 격자, 등압선, 해·구름, 미니 컬러바, 렌즈 내부 확대된 등각 격자 셀과 저기압 바람 유선) 결합. Godot ThorVG 호환을 위해 `<filter>`/`<text>` 미사용.
+- [x] `assets/icons/app_icon.icns` 생성: `app_icon.svg`를 `rsvg-convert`로 10개 해상도(16×16 ~ 512×512@2x) 벡터 래스터화 후 Apple 표준 ICNS 컨테이너로 패키징.
+- [x] `project.godot`(`config/icon`, `config/macos_native_icon`) 및 `export_presets.cfg`(macOS 프리셋 `application/icon`)에 앱 아이콘 설정 반영.
+
 ## Validation Plan
 
 - `dotnet build` + `godot --headless --import` (스캐폴드/매 단계).
