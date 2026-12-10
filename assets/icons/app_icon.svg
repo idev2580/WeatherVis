@@ -1,0 +1,485 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+  <defs>
+    <!-- macOS Preview white photo card gradient -->
+    <linearGradient id="cardPaper" x1="12%" y1="6%" x2="88%" y2="96%">
+      <stop offset="0%" stop-color="#FFFFFF"/>
+      <stop offset="58%" stop-color="#F6F8FC"/>
+      <stop offset="100%" stop-color="#E5EBF4"/>
+    </linearGradient>
+
+    <!-- Card clip & inner photo clip -->
+    <clipPath id="cardClip">
+      <rect x="100" y="100" width="824" height="824" rx="185" ry="185"/>
+    </clipPath>
+    <clipPath id="photoClip">
+      <rect x="148" y="148" width="728" height="728" rx="140" ry="140"/>
+    </clipPath>
+    <clipPath id="lensClip">
+      <circle cx="576" cy="524" r="176"/>
+    </clipPath>
+
+    <!-- Weather map base Viridis-atmospheric gradient -->
+    <linearGradient id="weatherBase" x1="8%" y1="4%" x2="92%" y2="96%">
+      <stop offset="0%" stop-color="#1E255E"/>
+      <stop offset="28%" stop-color="#2B4E8A"/>
+      <stop offset="56%" stop-color="#1E8B8D"/>
+      <stop offset="80%" stop-color="#58C465"/>
+      <stop offset="100%" stop-color="#E6E130"/>
+    </linearGradient>
+
+    <!-- Synoptic cold polar trough (upper-left) -->
+    <radialGradient id="coldTrough" cx="18%" cy="16%" r="52%">
+      <stop offset="0%" stop-color="#440154" stop-opacity="0.72"/>
+      <stop offset="55%" stop-color="#3B528B" stop-opacity="0.30"/>
+      <stop offset="100%" stop-color="#3B528B" stop-opacity="0.0"/>
+    </radialGradient>
+
+    <!-- Synoptic warm ridge / thermal core (center-right & lower-middle) -->
+    <radialGradient id="warmCore" cx="62%" cy="60%" r="48%">
+      <stop offset="0%" stop-color="#FDE725" stop-opacity="0.95"/>
+      <stop offset="38%" stop-color="#6DD05B" stop-opacity="0.75"/>
+      <stop offset="72%" stop-color="#21918C" stop-opacity="0.34"/>
+      <stop offset="100%" stop-color="#21918C" stop-opacity="0.0"/>
+    </radialGradient>
+
+    <!-- Secondary oceanic cerulean glow (left-bottom) -->
+    <radialGradient id="oceanGlow" cx="22%" cy="76%" r="44%">
+      <stop offset="0%" stop-color="#1D7FA8" stop-opacity="0.78"/>
+      <stop offset="60%" stop-color="#21918C" stop-opacity="0.28"/>
+      <stop offset="100%" stop-color="#21918C" stop-opacity="0.0"/>
+    </radialGradient>
+
+    <!-- Exact WeatherVis Viridis ramp for miniature colorbar -->
+    <linearGradient id="viridisBar" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#440154"/>
+      <stop offset="25%" stop-color="#3B528B"/>
+      <stop offset="50%" stop-color="#21918C"/>
+      <stop offset="75%" stop-color="#5DC863"/>
+      <stop offset="100%" stop-color="#FDE725"/>
+    </linearGradient>
+
+    <!-- Radiant sun gradients (upper-left weather motif) -->
+    <radialGradient id="sunHalo" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#FFF9B8" stop-opacity="0.90"/>
+      <stop offset="44%" stop-color="#FDE725" stop-opacity="0.40"/>
+      <stop offset="100%" stop-color="#FDE725" stop-opacity="0.0"/>
+    </radialGradient>
+    <linearGradient id="sunBody" x1="22%" y1="14%" x2="80%" y2="88%">
+      <stop offset="0%" stop-color="#FFF7AD"/>
+      <stop offset="46%" stop-color="#FDE033"/>
+      <stop offset="100%" stop-color="#F59E0B"/>
+    </linearGradient>
+
+    <!-- Apple-Weather-style sculpted cloud gradient -->
+    <linearGradient id="cloudGrad" x1="35%" y1="6%" x2="55%" y2="100%">
+      <stop offset="0%" stop-color="#FFFFFF"/>
+      <stop offset="62%" stop-color="#F2F7FD"/>
+      <stop offset="100%" stop-color="#C6DBF2"/>
+    </linearGradient>
+
+    <!-- Loupe chrome outer bezel gradient -->
+    <linearGradient id="bezelChrome" x1="16%" y1="12%" x2="86%" y2="88%">
+      <stop offset="0%" stop-color="#FFFFFF"/>
+      <stop offset="22%" stop-color="#E6ECF3"/>
+      <stop offset="52%" stop-color="#A6B1BF"/>
+      <stop offset="78%" stop-color="#6A7585"/>
+      <stop offset="100%" stop-color="#C5CED9"/>
+    </linearGradient>
+
+    <!-- Loupe inner dark anodized bezel gradient -->
+    <linearGradient id="bezelDark" x1="18%" y1="14%" x2="84%" y2="86%">
+      <stop offset="0%" stop-color="#4B5360"/>
+      <stop offset="45%" stop-color="#20252E"/>
+      <stop offset="100%" stop-color="#3C4450"/>
+    </linearGradient>
+
+    <!-- Loupe chrome collar/ferrule cylindrical gradient -->
+    <linearGradient id="collarGrad" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#7B8594"/>
+      <stop offset="24%" stop-color="#F8FAFC"/>
+      <stop offset="48%" stop-color="#C9D2DD"/>
+      <stop offset="80%" stop-color="#586270"/>
+      <stop offset="100%" stop-color="#96A1B0"/>
+    </linearGradient>
+
+    <!-- Loupe dark space-gray anodized handle cylindrical gradient -->
+    <linearGradient id="handleGrad" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#2C323C"/>
+      <stop offset="22%" stop-color="#5C6675"/>
+      <stop offset="44%" stop-color="#2C323D"/>
+      <stop offset="78%" stop-color="#14181F"/>
+      <stop offset="100%" stop-color="#272D36"/>
+    </linearGradient>
+
+    <!-- Glass optics: subtle inner lens depth vignette -->
+    <radialGradient id="lensVignette" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.08"/>
+      <stop offset="74%" stop-color="#0B1933" stop-opacity="0.0"/>
+      <stop offset="93%" stop-color="#0B1933" stop-opacity="0.22"/>
+      <stop offset="100%" stop-color="#071022" stop-opacity="0.38"/>
+    </radialGradient>
+
+    <!-- Glass optics: crisp top-left specular crescent -->
+    <linearGradient id="glassGlare" x1="20%" y1="8%" x2="65%" y2="75%">
+      <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.56"/>
+      <stop offset="55%" stop-color="#FFFFFF" stop-opacity="0.14"/>
+      <stop offset="100%" stop-color="#FFFFFF" stop-opacity="0.0"/>
+    </linearGradient>
+
+    <!-- Glass optics: soft bottom-right caustic gleam -->
+    <linearGradient id="glassCaustic" x1="85%" y1="88%" x2="35%" y2="40%">
+      <stop offset="0%" stop-color="#C4FAFF" stop-opacity="0.34"/>
+      <stop offset="100%" stop-color="#C4FAFF" stop-opacity="0.0"/>
+    </linearGradient>
+
+    <!-- Soft recessed shadow along inner edge of white photo frame -->
+    <linearGradient id="photoInnerTop" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#0C1730" stop-opacity="0.20"/>
+      <stop offset="100%" stop-color="#0C1730" stop-opacity="0.0"/>
+    </linearGradient>
+  </defs>
+
+  <!-- 1. Smooth layered ambient drop shadow under macOS squircle (ThorVG-safe) -->
+  <rect x="90.0" y="129.0" width="844.0" height="839.0" rx="191.0" ry="191.0" fill="#091326" fill-opacity="0.025"/>
+  <rect x="93.0" y="124.5" width="838.0" height="834.5" rx="189.2" ry="189.2" fill="#091326" fill-opacity="0.032"/>
+  <rect x="95.0" y="119.5" width="834.0" height="831.5" rx="188.0" ry="188.0" fill="#091326" fill-opacity="0.040"/>
+  <rect x="97.0" y="115.5" width="830.0" height="828.5" rx="186.8" ry="186.8" fill="#091326" fill-opacity="0.048"/>
+  <rect x="98.5" y="111.2" width="827.0" height="826.2" rx="185.9" ry="185.9" fill="#091326" fill-opacity="0.055"/>
+  <rect x="99.5" y="107.8" width="825.0" height="824.8" rx="185.3" ry="185.3" fill="#091326" fill-opacity="0.060"/>
+  <rect x="100.0" y="104.0" width="824.0" height="824.0" rx="185.0" ry="185.0" fill="#091326" fill-opacity="0.050"/>
+
+  <!-- 2. macOS Preview white photo-card squircle -->
+  <rect x="100" y="100" width="824" height="824" rx="185" ry="185" fill="url(#cardPaper)"/>
+  <rect x="101.5" y="101.5" width="821" height="821" rx="183.5" ry="183.5" fill="none" stroke="#C5CFE0" stroke-opacity="0.55" stroke-width="3"/>
+
+  <!-- 3. Inner Weather Visualization Scene -->
+  <g clip-path="url(#photoClip)">
+    <!-- Base Viridis atmospheric field -->
+    <rect x="148" y="148" width="728" height="728" fill="url(#weatherBase)"/>
+    <rect x="148" y="148" width="728" height="728" fill="url(#coldTrough)"/>
+    <rect x="148" y="148" width="728" height="728" fill="url(#oceanGlow)"/>
+    <rect x="148" y="148" width="728" height="728" fill="url(#warmCore)"/>
+
+    <!-- Subtle Earth lat/lon curved graticule -->
+    <g fill="none" stroke="#FFFFFF" stroke-opacity="0.16" stroke-width="2.2">
+      <path d="M 120 278 Q 512 222 904 278"/>
+      <path d="M 120 426 Q 512 384 904 426"/>
+      <path d="M 120 582 Q 512 560 904 582"/>
+      <path d="M 120 738 Q 512 746 904 738"/>
+      <path d="M 284 120 Q 214 512 284 904"/>
+      <path d="M 434 120 Q 396 512 434 904"/>
+      <path d="M 590 120 Q 628 512 590 904"/>
+      <path d="M 744 120 Q 814 512 744 904"/>
+    </g>
+
+    <!-- Synoptic isobars (pressure contour curves across the weather map) -->
+    <g fill="none" stroke="#FFFFFF" stroke-linecap="round">
+      <path d="M 140 530 C 260 460, 390 300, 565 268 C 720 240, 825 320, 900 420" stroke-opacity="0.28" stroke-width="3.2"/>
+      <path d="M 145 640 C 290 595, 360 390, 555 340 C 705 302, 818 395, 895 510" stroke-opacity="0.34" stroke-width="3.4"/>
+      <path d="M 175 745 C 335 720, 395 620, 440 520 C 482 425, 575 390, 670 432 C 765 475, 800 595, 738 690 C 675 785, 520 820, 395 795" stroke-opacity="0.38" stroke-width="3.6"/>
+      <path d="M 290 870 C 370 830, 445 775, 505 742" stroke-opacity="0.24" stroke-width="3.0"/>
+    </g>
+
+    <!-- Subtle warm-air atmospheric flow ribbon -->
+    <path d="M 160 688 C 285 645, 365 568, 438 486" fill="none" stroke="#FFF9C4" stroke-opacity="0.26" stroke-width="10" stroke-linecap="round"/>
+
+    <!-- Hero Weather Motif (Upper-left: Radiant Sun + Sculpted Cumulus Cloud) -->
+    <!-- Soft sun ambient glow -->
+    <circle cx="408" cy="264" r="126" fill="url(#sunHalo)"/>
+    <!-- Crisp sun disc clearly peeking behind cloud -->
+    <circle cx="408" cy="264" r="60" fill="url(#sunBody)"/>
+    <!-- Subtle warm inner sun highlight -->
+    <circle cx="392" cy="248" r="24" fill="#FFFDE4" fill-opacity="0.58"/>
+
+    <!-- Soft shadow cast by cloud onto weather map -->
+    <path d="M 226 422 L 392 422 C 434 422, 464 393, 464 356 C 464 323, 440 296, 407 291 C 396 256, 363 232, 323 232 C 277 232, 240 264, 234 307 C 202 312, 178 338, 178 369 C 178 399, 199 422, 226 422 Z"
+          transform="translate(8, 16)" fill="#0E224A" fill-opacity="0.24"/>
+
+    <!-- Sculpted cumulus cloud (Apple Weather inspired) -->
+    <path d="M 226 422 L 392 422 C 434 422, 464 393, 464 356 C 464 323, 440 296, 407 291 C 396 256, 363 232, 323 232 C 277 232, 240 264, 234 307 C 202 312, 178 338, 178 369 C 178 399, 199 422, 226 422 Z"
+          fill="url(#cloudGrad)"/>
+    <!-- Subtle upper-dome specular highlight on cloud -->
+    <ellipse cx="320" cy="280" rx="52" ry="25" fill="#FFFFFF" fill-opacity="0.65"/>
+
+    <!-- Miniature Viridis Colorbar Pill (bottom-left of weather visualization card) -->
+    <rect x="192" y="790" width="210" height="36" rx="18" ry="18" fill="#0D192E" fill-opacity="0.46"/>
+    <rect x="200" y="798" width="194" height="20" rx="10" ry="10" fill="url(#viridisBar)"/>
+    <rect x="200" y="798" width="194" height="20" rx="10" ry="10" fill="none" stroke="#FFFFFF" stroke-opacity="0.48" stroke-width="1.6"/>
+
+    <!-- Subtle inner shadow along top edge of recessed photo -->
+    <rect x="148" y="148" width="728" height="26" fill="url(#photoInnerTop)"/>
+    <!-- Crisp inner frame border -->
+    <rect x="148" y="148" width="728" height="728" rx="140" ry="140" fill="none" stroke="#0C1730" stroke-opacity="0.16" stroke-width="3"/>
+  </g>
+
+  <!-- 4. Cast Shadow of Magnifying Loupe onto Card & Handle Overhang -->
+  <g clip-path="url(#cardClip)">
+    <g transform="translate(26, 40)" opacity="0.040">
+      <circle cx="576" cy="524" r="224.0" fill="#081224"/>
+      <g transform="translate(576, 524) rotate(45)">
+        <rect x="206" y="-38.6" width="274.0" height="77.2" rx="38.6" ry="38.6" fill="#081224"/>
+      </g>
+    </g>
+    <g transform="translate(21, 33)" opacity="0.050">
+      <circle cx="576" cy="524" r="222.0" fill="#081224"/>
+      <g transform="translate(576, 524) rotate(45)">
+        <rect x="206" y="-37.2" width="272.0" height="74.4" rx="37.2" ry="37.2" fill="#081224"/>
+      </g>
+    </g>
+    <g transform="translate(16, 26)" opacity="0.065">
+      <circle cx="576" cy="524" r="220.0" fill="#081224"/>
+      <g transform="translate(576, 524) rotate(45)">
+        <rect x="206" y="-35.8" width="270.0" height="71.6" rx="35.8" ry="35.8" fill="#081224"/>
+      </g>
+    </g>
+    <g transform="translate(12, 19)" opacity="0.080">
+      <circle cx="576" cy="524" r="218.0" fill="#081224"/>
+      <g transform="translate(576, 524) rotate(45)">
+        <rect x="206" y="-34.4" width="268.0" height="68.8" rx="34.4" ry="34.4" fill="#081224"/>
+      </g>
+    </g>
+    <g transform="translate(8, 13)" opacity="0.095">
+      <circle cx="576" cy="524" r="216.0" fill="#081224"/>
+      <g transform="translate(576, 524) rotate(45)">
+        <rect x="206" y="-33.0" width="266.0" height="66.0" rx="33.0" ry="33.0" fill="#081224"/>
+      </g>
+    </g>
+    <g transform="translate(4, 7)" opacity="0.080">
+      <circle cx="576" cy="524" r="215.0" fill="#081224"/>
+      <g transform="translate(576, 524) rotate(45)">
+        <rect x="206" y="-32.3" width="265.0" height="64.6" rx="32.3" ry="32.3" fill="#081224"/>
+      </g>
+    </g>
+  </g>
+  <g transform="translate(16, 28)" opacity="0.032">
+    <g transform="translate(576, 524) rotate(45)">
+      <rect x="360" y="-36.2" width="118.0" height="72.4" rx="36.2" ry="36.2" fill="#081224"/>
+    </g>
+  </g>
+  <g transform="translate(12, 21)" opacity="0.045">
+    <g transform="translate(576, 524) rotate(45)">
+      <rect x="360" y="-34.8" width="116.0" height="69.6" rx="34.8" ry="34.8" fill="#081224"/>
+    </g>
+  </g>
+  <g transform="translate(8, 14)" opacity="0.060">
+    <g transform="translate(576, 524) rotate(45)">
+      <rect x="360" y="-33.4" width="114.0" height="66.8" rx="33.4" ry="33.4" fill="#081224"/>
+    </g>
+  </g>
+  <g transform="translate(5, 8)" opacity="0.070">
+    <g transform="translate(576, 524) rotate(45)">
+      <rect x="360" y="-32.0" width="112.0" height="64.0" rx="32.0" ry="32.0" fill="#081224"/>
+    </g>
+  </g>
+
+  <!-- 5. Magnifying Loupe Handle & Metallic Collar -->
+  <g transform="translate(576, 524) rotate(45)">
+    <!-- Chrome metallic neck / ferrule -->
+    <path d="M 204 -22 L 260 -27 L 260 27 L 204 22 Z" fill="url(#collarGrad)"/>
+    <!-- Machined collar ring accent -->
+    <rect x="252" y="-30" width="12" height="60" rx="4" ry="4" fill="url(#collarGrad)"/>
+    <line x1="252" y1="-28" x2="252" y2="28" stroke="#39414E" stroke-opacity="0.45" stroke-width="2"/>
+
+    <!-- Matte dark space-gray cylindrical handle -->
+    <rect x="260" y="-33" width="212" height="66" rx="33" ry="33" fill="url(#handleGrad)"/>
+    <!-- Crisp silver trim ring where collar meets handle -->
+    <rect x="260" y="-33" width="8" height="66" rx="3" ry="3" fill="url(#collarGrad)"/>
+    <!-- Cylindrical specular line on handle -->
+    <rect x="278" y="-21" width="174" height="8" rx="4" ry="4" fill="#FFFFFF" fill-opacity="0.18"/>
+    <!-- Subtle outer rim stroke on handle -->
+    <rect x="260.8" y="-32.2" width="210.4" height="64.4" rx="32.2" ry="32.2" fill="none" stroke="#0C0F14" stroke-opacity="0.45" stroke-width="1.6"/>
+  </g>
+
+  <!-- 6. Magnifying Lens Contents (Zoomed-in Gridded WeatherBench2 Data + Cyclone) -->
+  <g clip-path="url(#lensClip)">
+    <!-- Magnified Equiangular Viridis grid cells -->
+    <g>
+      <rect x="474.0" y="320.0" width="34.5" height="34.5" fill="#365F8B"/>
+      <rect x="508.0" y="320.0" width="34.5" height="34.5" fill="#31698B"/>
+      <rect x="542.0" y="320.0" width="34.5" height="34.5" fill="#2F6F8B"/>
+      <rect x="576.0" y="320.0" width="34.5" height="34.5" fill="#2F6F8B"/>
+      <rect x="610.0" y="320.0" width="34.5" height="34.5" fill="#31698B"/>
+      <rect x="644.0" y="320.0" width="34.5" height="34.5" fill="#35608B"/>
+      <rect x="440.0" y="354.0" width="34.5" height="34.5" fill="#38598B"/>
+      <rect x="474.0" y="354.0" width="34.5" height="34.5" fill="#306C8B"/>
+      <rect x="508.0" y="354.0" width="34.5" height="34.5" fill="#2A7C8C"/>
+      <rect x="542.0" y="354.0" width="34.5" height="34.5" fill="#25868C"/>
+      <rect x="576.0" y="354.0" width="34.5" height="34.5" fill="#248A8C"/>
+      <rect x="610.0" y="354.0" width="34.5" height="34.5" fill="#25868C"/>
+      <rect x="644.0" y="354.0" width="34.5" height="34.5" fill="#297C8C"/>
+      <rect x="678.0" y="354.0" width="34.5" height="34.5" fill="#2F6F8B"/>
+      <rect x="406.0" y="388.0" width="34.5" height="34.5" fill="#3C4B86"/>
+      <rect x="440.0" y="388.0" width="34.5" height="34.5" fill="#34638B"/>
+      <rect x="474.0" y="388.0" width="34.5" height="34.5" fill="#2A7B8C"/>
+      <rect x="508.0" y="388.0" width="34.5" height="34.5" fill="#22928C"/>
+      <rect x="542.0" y="388.0" width="34.5" height="34.5" fill="#31A081"/>
+      <rect x="576.0" y="388.0" width="34.5" height="34.5" fill="#39A77C"/>
+      <rect x="610.0" y="388.0" width="34.5" height="34.5" fill="#37A57D"/>
+      <rect x="644.0" y="388.0" width="34.5" height="34.5" fill="#2D9C84"/>
+      <rect x="678.0" y="388.0" width="34.5" height="34.5" fill="#238D8C"/>
+      <rect x="712.0" y="388.0" width="34.5" height="34.5" fill="#2A7A8C"/>
+      <rect x="372.0" y="422.0" width="34.5" height="34.5" fill="#3D3C7C"/>
+      <rect x="406.0" y="422.0" width="34.5" height="34.5" fill="#3A558B"/>
+      <rect x="440.0" y="422.0" width="34.5" height="34.5" fill="#2F708B"/>
+      <rect x="474.0" y="422.0" width="34.5" height="34.5" fill="#238D8C"/>
+      <rect x="508.0" y="422.0" width="34.5" height="34.5" fill="#38A67C"/>
+      <rect x="542.0" y="422.0" width="34.5" height="34.5" fill="#4DBA6E"/>
+      <rect x="576.0" y="422.0" width="34.5" height="34.5" fill="#59C565"/>
+      <rect x="610.0" y="422.0" width="34.5" height="34.5" fill="#5AC565"/>
+      <rect x="644.0" y="422.0" width="34.5" height="34.5" fill="#50BC6C"/>
+      <rect x="678.0" y="422.0" width="34.5" height="34.5" fill="#3DAB79"/>
+      <rect x="712.0" y="422.0" width="34.5" height="34.5" fill="#269689"/>
+      <rect x="746.0" y="422.0" width="34.5" height="34.5" fill="#297E8C"/>
+      <rect x="372.0" y="456.0" width="34.5" height="34.5" fill="#3C4783"/>
+      <rect x="406.0" y="456.0" width="34.5" height="34.5" fill="#365F8B"/>
+      <rect x="440.0" y="456.0" width="34.5" height="34.5" fill="#2A7C8C"/>
+      <rect x="474.0" y="456.0" width="34.5" height="34.5" fill="#2D9C84"/>
+      <rect x="508.0" y="456.0" width="34.5" height="34.5" fill="#4DB96E"/>
+      <rect x="542.0" y="456.0" width="34.5" height="34.5" fill="#77CD59"/>
+      <rect x="576.0" y="456.0" width="34.5" height="34.5" fill="#A1D548"/>
+      <rect x="610.0" y="456.0" width="34.5" height="34.5" fill="#A9D746"/>
+      <rect x="644.0" y="456.0" width="34.5" height="34.5" fill="#8ED150"/>
+      <rect x="678.0" y="456.0" width="34.5" height="34.5" fill="#5BC665"/>
+      <rect x="712.0" y="456.0" width="34.5" height="34.5" fill="#40AD77"/>
+      <rect x="746.0" y="456.0" width="34.5" height="34.5" fill="#24948A"/>
+      <rect x="372.0" y="490.0" width="34.5" height="34.5" fill="#3B528B"/>
+      <rect x="406.0" y="490.0" width="34.5" height="34.5" fill="#32688B"/>
+      <rect x="440.0" y="490.0" width="34.5" height="34.5" fill="#26868C"/>
+      <rect x="474.0" y="490.0" width="34.5" height="34.5" fill="#38A67C"/>
+      <rect x="508.0" y="490.0" width="34.5" height="34.5" fill="#5BC665"/>
+      <rect x="542.0" y="490.0" width="34.5" height="34.5" fill="#A5D647"/>
+      <rect x="576.0" y="490.0" width="34.5" height="34.5" fill="#D7E034"/>
+      <rect x="610.0" y="490.0" width="34.5" height="34.5" fill="#E4E22F"/>
+      <rect x="644.0" y="490.0" width="34.5" height="34.5" fill="#CBDD38"/>
+      <rect x="678.0" y="490.0" width="34.5" height="34.5" fill="#92D24E"/>
+      <rect x="712.0" y="490.0" width="34.5" height="34.5" fill="#54C069"/>
+      <rect x="746.0" y="490.0" width="34.5" height="34.5" fill="#36A47E"/>
+      <rect x="372.0" y="524.0" width="34.5" height="34.5" fill="#385A8B"/>
+      <rect x="406.0" y="524.0" width="34.5" height="34.5" fill="#306D8B"/>
+      <rect x="440.0" y="524.0" width="34.5" height="34.5" fill="#248A8C"/>
+      <rect x="474.0" y="524.0" width="34.5" height="34.5" fill="#3BA97A"/>
+      <rect x="508.0" y="524.0" width="34.5" height="34.5" fill="#5FC862"/>
+      <rect x="542.0" y="524.0" width="34.5" height="34.5" fill="#B0D843"/>
+      <rect x="576.0" y="524.0" width="34.5" height="34.5" fill="#E6E32E"/>
+      <rect x="610.0" y="524.0" width="34.5" height="34.5" fill="#F7E627"/>
+      <rect x="644.0" y="524.0" width="34.5" height="34.5" fill="#E4E22F"/>
+      <rect x="678.0" y="524.0" width="34.5" height="34.5" fill="#AFD843"/>
+      <rect x="712.0" y="524.0" width="34.5" height="34.5" fill="#66CA60"/>
+      <rect x="746.0" y="524.0" width="34.5" height="34.5" fill="#42AF76"/>
+      <rect x="372.0" y="558.0" width="34.5" height="34.5" fill="#365F8B"/>
+      <rect x="406.0" y="558.0" width="34.5" height="34.5" fill="#2F708B"/>
+      <rect x="440.0" y="558.0" width="34.5" height="34.5" fill="#25888C"/>
+      <rect x="474.0" y="558.0" width="34.5" height="34.5" fill="#36A47E"/>
+      <rect x="508.0" y="558.0" width="34.5" height="34.5" fill="#56C168"/>
+      <rect x="542.0" y="558.0" width="34.5" height="34.5" fill="#95D34D"/>
+      <rect x="576.0" y="558.0" width="34.5" height="34.5" fill="#CADD39"/>
+      <rect x="610.0" y="558.0" width="34.5" height="34.5" fill="#E0E130"/>
+      <rect x="644.0" y="558.0" width="34.5" height="34.5" fill="#D4DF35"/>
+      <rect x="678.0" y="558.0" width="34.5" height="34.5" fill="#A9D746"/>
+      <rect x="712.0" y="558.0" width="34.5" height="34.5" fill="#69CA5E"/>
+      <rect x="746.0" y="558.0" width="34.5" height="34.5" fill="#46B373"/>
+      <rect x="372.0" y="592.0" width="34.5" height="34.5" fill="#34628B"/>
+      <rect x="406.0" y="592.0" width="34.5" height="34.5" fill="#2F6F8B"/>
+      <rect x="440.0" y="592.0" width="34.5" height="34.5" fill="#27828C"/>
+      <rect x="474.0" y="592.0" width="34.5" height="34.5" fill="#2A9986"/>
+      <rect x="508.0" y="592.0" width="34.5" height="34.5" fill="#44B174"/>
+      <rect x="542.0" y="592.0" width="34.5" height="34.5" fill="#5CC764"/>
+      <rect x="576.0" y="592.0" width="34.5" height="34.5" fill="#8BD151"/>
+      <rect x="610.0" y="592.0" width="34.5" height="34.5" fill="#A3D648"/>
+      <rect x="644.0" y="592.0" width="34.5" height="34.5" fill="#A0D549"/>
+      <rect x="678.0" y="592.0" width="34.5" height="34.5" fill="#82CF55"/>
+      <rect x="712.0" y="592.0" width="34.5" height="34.5" fill="#59C466"/>
+      <rect x="746.0" y="592.0" width="34.5" height="34.5" fill="#43B075"/>
+      <rect x="406.0" y="626.0" width="34.5" height="34.5" fill="#306C8B"/>
+      <rect x="440.0" y="626.0" width="34.5" height="34.5" fill="#2B798C"/>
+      <rect x="474.0" y="626.0" width="34.5" height="34.5" fill="#248A8C"/>
+      <rect x="508.0" y="626.0" width="34.5" height="34.5" fill="#2D9C84"/>
+      <rect x="542.0" y="626.0" width="34.5" height="34.5" fill="#40AD77"/>
+      <rect x="576.0" y="626.0" width="34.5" height="34.5" fill="#4FBB6D"/>
+      <rect x="610.0" y="626.0" width="34.5" height="34.5" fill="#58C466"/>
+      <rect x="644.0" y="626.0" width="34.5" height="34.5" fill="#5AC565"/>
+      <rect x="678.0" y="626.0" width="34.5" height="34.5" fill="#55C069"/>
+      <rect x="712.0" y="626.0" width="34.5" height="34.5" fill="#4AB670"/>
+      <rect x="440.0" y="660.0" width="34.5" height="34.5" fill="#2F708B"/>
+      <rect x="474.0" y="660.0" width="34.5" height="34.5" fill="#2B7A8C"/>
+      <rect x="508.0" y="660.0" width="34.5" height="34.5" fill="#26868C"/>
+      <rect x="542.0" y="660.0" width="34.5" height="34.5" fill="#23938B"/>
+      <rect x="576.0" y="660.0" width="34.5" height="34.5" fill="#2F9E83"/>
+      <rect x="610.0" y="660.0" width="34.5" height="34.5" fill="#37A57D"/>
+      <rect x="644.0" y="660.0" width="34.5" height="34.5" fill="#3CAA7A"/>
+      <rect x="678.0" y="660.0" width="34.5" height="34.5" fill="#3CAA7A"/>
+      <rect x="474.0" y="694.0" width="34.5" height="34.5" fill="#2F6E8B"/>
+      <rect x="508.0" y="694.0" width="34.5" height="34.5" fill="#2D738C"/>
+      <rect x="542.0" y="694.0" width="34.5" height="34.5" fill="#2A7B8C"/>
+      <rect x="576.0" y="694.0" width="34.5" height="34.5" fill="#27838C"/>
+      <rect x="610.0" y="694.0" width="34.5" height="34.5" fill="#248A8C"/>
+      <rect x="644.0" y="694.0" width="34.5" height="34.5" fill="#21908C"/>
+      <line x1="372.0" y1="320.0" x2="372.0" y2="728.0" stroke="#FFFFFF" stroke-opacity="0.22" stroke-width="1.5"/>
+      <line x1="372.0" y1="320.0" x2="780.0" y2="320.0" stroke="#FFFFFF" stroke-opacity="0.22" stroke-width="1.5"/>
+      <line x1="406.0" y1="320.0" x2="406.0" y2="728.0" stroke="#FFFFFF" stroke-opacity="0.22" stroke-width="1.5"/>
+      <line x1="372.0" y1="354.0" x2="780.0" y2="354.0" stroke="#FFFFFF" stroke-opacity="0.22" stroke-width="1.5"/>
+      <line x1="440.0" y1="320.0" x2="440.0" y2="728.0" stroke="#FFFFFF" stroke-opacity="0.22" stroke-width="1.5"/>
+      <line x1="372.0" y1="388.0" x2="780.0" y2="388.0" stroke="#FFFFFF" stroke-opacity="0.22" stroke-width="1.5"/>
+      <line x1="474.0" y1="320.0" x2="474.0" y2="728.0" stroke="#FFFFFF" stroke-opacity="0.22" stroke-width="1.5"/>
+      <line x1="372.0" y1="422.0" x2="780.0" y2="422.0" stroke="#FFFFFF" stroke-opacity="0.22" stroke-width="1.5"/>
+      <line x1="508.0" y1="320.0" x2="508.0" y2="728.0" stroke="#FFFFFF" stroke-opacity="0.22" stroke-width="1.5"/>
+      <line x1="372.0" y1="456.0" x2="780.0" y2="456.0" stroke="#FFFFFF" stroke-opacity="0.22" stroke-width="1.5"/>
+      <line x1="542.0" y1="320.0" x2="542.0" y2="728.0" stroke="#FFFFFF" stroke-opacity="0.22" stroke-width="1.5"/>
+      <line x1="372.0" y1="490.0" x2="780.0" y2="490.0" stroke="#FFFFFF" stroke-opacity="0.22" stroke-width="1.5"/>
+      <line x1="576.0" y1="320.0" x2="576.0" y2="728.0" stroke="#FFFFFF" stroke-opacity="0.22" stroke-width="1.5"/>
+      <line x1="372.0" y1="524.0" x2="780.0" y2="524.0" stroke="#FFFFFF" stroke-opacity="0.22" stroke-width="1.5"/>
+      <line x1="610.0" y1="320.0" x2="610.0" y2="728.0" stroke="#FFFFFF" stroke-opacity="0.22" stroke-width="1.5"/>
+      <line x1="372.0" y1="558.0" x2="780.0" y2="558.0" stroke="#FFFFFF" stroke-opacity="0.22" stroke-width="1.5"/>
+      <line x1="644.0" y1="320.0" x2="644.0" y2="728.0" stroke="#FFFFFF" stroke-opacity="0.22" stroke-width="1.5"/>
+      <line x1="372.0" y1="592.0" x2="780.0" y2="592.0" stroke="#FFFFFF" stroke-opacity="0.22" stroke-width="1.5"/>
+      <line x1="678.0" y1="320.0" x2="678.0" y2="728.0" stroke="#FFFFFF" stroke-opacity="0.22" stroke-width="1.5"/>
+      <line x1="372.0" y1="626.0" x2="780.0" y2="626.0" stroke="#FFFFFF" stroke-opacity="0.22" stroke-width="1.5"/>
+      <line x1="712.0" y1="320.0" x2="712.0" y2="728.0" stroke="#FFFFFF" stroke-opacity="0.22" stroke-width="1.5"/>
+      <line x1="372.0" y1="660.0" x2="780.0" y2="660.0" stroke="#FFFFFF" stroke-opacity="0.22" stroke-width="1.5"/>
+      <line x1="746.0" y1="320.0" x2="746.0" y2="728.0" stroke="#FFFFFF" stroke-opacity="0.22" stroke-width="1.5"/>
+      <line x1="372.0" y1="694.0" x2="780.0" y2="694.0" stroke="#FFFFFF" stroke-opacity="0.22" stroke-width="1.5"/>
+      <line x1="780.0" y1="320.0" x2="780.0" y2="728.0" stroke="#FFFFFF" stroke-opacity="0.22" stroke-width="1.5"/>
+      <line x1="372.0" y1="728.0" x2="780.0" y2="728.0" stroke="#FFFFFF" stroke-opacity="0.22" stroke-width="1.5"/>
+    </g>
+
+    <!-- Mathematically smooth CCW cyclonic wind streamlines -->
+    <g fill="none" stroke="#FFFFFF" stroke-linecap="round" stroke-linejoin="round">
+      <!-- Outer faint isobar arc -->
+      <path d="M 652.5 383.2 A 162 162 0 1 0 443.7 611.0" stroke-opacity="0.34" stroke-width="3.2"/>
+      <!-- Primary cyclonic streamlines (CCW) -->
+      <path d="M 693.4 574.2 A 118.0 118.0 0 0 0 491.0 457.4" stroke-opacity="0.86" stroke-width="5.2"/>
+      <path d="M 508.6 450.2 L 491.0 457.4 L 493.7 438.5" stroke-opacity="0.92" stroke-width="5.2"/>
+      <path d="M 474.6 485.8 A 118.0 118.0 0 0 0 677.0 602.6" stroke-opacity="0.86" stroke-width="5.2"/>
+      <path d="M 659.4 609.8 L 677.0 602.6 L 674.3 621.5" stroke-opacity="0.92" stroke-width="5.2"/>
+      <!-- Inner cyclonic streamlines -->
+      <path d="M 638.1 492.1 A 66.0 66.0 0 0 0 518.3 535.8" stroke-opacity="0.78" stroke-width="4.4"/>
+      <path d="M 524.2 523.1 L 518.3 535.8 L 510.2 524.3" stroke-opacity="0.85" stroke-width="4.4"/>
+      <path d="M 529.9 567.9 A 66.0 66.0 0 0 0 649.7 524.2" stroke-opacity="0.78" stroke-width="4.4"/>
+      <path d="M 643.8 536.9 L 649.7 524.2 L 657.8 535.7" stroke-opacity="0.85" stroke-width="4.4"/>
+    </g>
+    <!-- Low-pressure vortex eye marker -->
+    <circle cx="584.0" cy="530.0" r="10.5" fill="#FFFFFF" fill-opacity="0.95"/>
+    <circle cx="584.0" cy="530.0" r="20.0" fill="none" stroke="#FFFFFF" stroke-opacity="0.45" stroke-width="2.6"/>
+
+    <!-- Glass optics overlay: depth vignette + specular crescent + bottom caustic -->
+    <circle cx="576" cy="524" r="176" fill="url(#lensVignette)"/>
+    <path d="M 432 462 C 454 378, 558 342, 646 378 C 588 394, 496 436, 448 518 C 434 498, 428 480, 432 462 Z"
+          fill="url(#glassGlare)"/>
+    <path d="M 718 574 C 696 654, 606 694, 524 674 C 588 666, 666 626, 706 554 C 714 560, 720 568, 718 574 Z"
+          fill="url(#glassCaustic)"/>
+  </g>
+
+  <!-- 7. Magnifying Loupe Metallic Bezel Frame -->
+  <!-- Outer brushed chrome ring -->
+  <circle cx="576" cy="524" r="200" fill="none" stroke="url(#bezelChrome)" stroke-width="32"/>
+  <!-- Outer crisp chrome rim edge -->
+  <circle cx="576" cy="524" r="216" fill="none" stroke="#5D6777" stroke-opacity="0.45" stroke-width="2.5"/>
+  <!-- Upper-left outer specular rim highlight -->
+  <path d="M 426 370 A 215 215 0 0 1 726 370" fill="none" stroke="#FFFFFF" stroke-opacity="0.82" stroke-width="3" stroke-linecap="round"/>
+
+  <!-- Recessed inner dark anodized ring framing the glass -->
+  <circle cx="576" cy="524" r="181" fill="none" stroke="url(#bezelDark)" stroke-width="11"/>
+  <!-- Delicate silver hairline between glass and dark inner bezel -->
+  <circle cx="576" cy="524" r="175.5" fill="none" stroke="#FFFFFF" stroke-opacity="0.32" stroke-width="1.5"/>
+</svg>
