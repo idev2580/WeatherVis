@@ -392,6 +392,12 @@ scenes/*.tscn ──signal──▶ scripts/*.cs (AppState, DatasetRegistry, Loa
 - [x] `DataSelectorPanel`: 맨 위 체크박스 `UnifyColorCheck`. HelpDialog, README.
 - [x] 검증: 회귀(묶는 규칙·제외 대상·멤버 포함·기본값), NativeSmoke(ERA5 50hPa + NeuralGCM 1000hPa temperature를 체크박스로 켜고 끄기).
 
+### Plan 27. macOS 내보내기 준비 (arm64, ad-hoc 서명) — [x] 완료 (2026-12-10, 릴리스 dylib 빌드 성공. Godot 내보내기 자체는 미실행. 로그: `agents-logs/20261210-11:35-plan-27-macos-export-arm64-release-1.md`)
+
+- [x] `export_presets.cfg` macOS 프리셋 아키텍처 `universal` → `arm64`(네이티브 dylib이 arm64뿐).
+- [x] `native/build/macos/arm64/template_release/weather_vis_zarr.dylib` 빌드(`cmake-release`).
+- [x] 서명: ad-hoc(프리셋 identity 비움, 공증 꺼짐). 팀원 1명에게만 전달하는 학기 프로젝트용.
+
 ## Validation Plan
 
 - `dotnet build` + `godot --headless --import` (스캐폴드/매 단계).

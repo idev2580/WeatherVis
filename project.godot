@@ -28,3 +28,4 @@ project/assembly_name="WeatherVisGodot"
 [rendering]
 
 renderer/rendering_method.mobile="forward_plus"
+textures/vram_compression/import_etc2_astc=true
