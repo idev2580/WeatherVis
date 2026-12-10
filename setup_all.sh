@@ -46,7 +46,7 @@ if [ -z "$PYTHON" ] || ! "$PYTHON" -c 'import sys; sys.exit(sys.version_info < (
   exit 1
 fi
 
-echo "== $OS, CPU $JOBS개, $TARGET, $PYTHON"
+echo "== $OS, CPU $JOBS 개, $TARGET, $PYTHON"
 
 # ---------------------------------------------------------------- 의존성 소스
 # fetch <경로> <저장소> <커밋>: 없으면 clone, 있으면 해당 커밋을 checkout한다.
