@@ -69,20 +69,25 @@ public sealed class NativeZarrReader : IZarrReader
         Marshal.GetDelegateForFunctionPointer<T>(NativeLibrary.GetExport(_lib, name));
 
     /// <summary>
-    /// Locates the built native library. Override with the
-    /// WEATHER_VIS_ZARR_LIB environment variable.
+    /// Locates the native library. Override with the
+    /// WEATHER_VIS_ZARR_LIB environment variable. Otherwise the first existing
+    /// candidate wins: the project build output (editor / run from the project),
+    /// then where an exported build carries it.
     /// </summary>
     public static string ResolveLibraryPath()
     {
         var env = System.Environment.GetEnvironmentVariable("WEATHER_VIS_ZARR_LIB");
         if (!string.IsNullOrEmpty(env)) return env;
 
-        string fileName = OS.GetName() switch
-        {
-            "Windows" => "weather_vis_zarr.dll",
-            "macOS" => "libweather_vis_zarr.dylib",
-            _ => "libweather_vis_zarr.so",
-        };
+        var candidates = LibraryCandidates();
+        foreach (string path in candidates)
+            if (File.Exists(path)) return path;
+        return candidates[0]; // not found: report the project build path
+    }
+
+    private static List<string> LibraryCandidates()
+    {
+        string fileName = LibraryFileName;
 #if DEBUG
         const string target = "template_debug";
 #else
@@ -92,7 +97,25 @@ public sealed class NativeZarrReader : IZarrReader
         string rel = Path.Combine("native", "build",
             OS.GetName() == "macOS" ? "macos" : OS.GetName() == "Windows" ? "windows" : "linux",
             arch, target, fileName);
-        return ProjectSettings.GlobalizePath("res://" + rel.Replace(Path.DirectorySeparatorChar, '/'));
+        var list = new List<string>
+        {
+            ProjectSettings.GlobalizePath("res://" + rel.Replace(Path.DirectorySeparatorChar, '/')),
+        };
+
+        // Exported build: Godot copies the GDExtension library under the name the
+        // .gdextension file gives it (no "lib" prefix) into Contents/Frameworks of
+        // the macOS app bundle, or next to the executable on Linux/Windows.
+        string exeDir = Path.GetDirectoryName(OS.GetExecutablePath()) ?? string.Empty;
+        string exportedName = fileName.StartsWith("lib", StringComparison.Ordinal) ? fileName[3..] : fileName;
+        var dirs = new List<string> { exeDir };
+        if (OS.GetName() == "macOS")
+            dirs.Insert(0, Path.GetFullPath(Path.Combine(exeDir, "..", "Frameworks")));
+        foreach (string dir in dirs)
+        {
+            list.Add(Path.Combine(dir, exportedName));
+            if (exportedName != fileName) list.Add(Path.Combine(dir, fileName));
+        }
+        return list;
     }
 
     public static string LibraryFileName => OS.GetName() switch

@@ -85,6 +85,9 @@ public partial class Main : Control
         // A-27: 재생 모드 전환·예보 변경은 데이터를 다시 올린다(로딩 팝업, 취소하면 그대로).
         _state.Playback.ReloadRequested += (_, change) => ReloadPlayback(change);
 
+        string nativeLib = NativeZarrReader.ResolveLibraryPath();
+        if (System.IO.File.Exists(nativeLib)) GD.Print($"Native reader library: {nativeLib}");
+        else GD.PushWarning($"Native reader library not found ({nativeLib}); imports will use mock data.");
         GD.Print("WeatherVisGodot bootstrap ready.");
     }
 

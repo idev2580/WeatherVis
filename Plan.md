@@ -392,11 +392,15 @@ scenes/*.tscn ──signal──▶ scripts/*.cs (AppState, DatasetRegistry, Loa
 - [x] `DataSelectorPanel`: 맨 위 체크박스 `UnifyColorCheck`. HelpDialog, README.
 - [x] 검증: 회귀(묶는 규칙·제외 대상·멤버 포함·기본값), NativeSmoke(ERA5 50hPa + NeuralGCM 1000hPa temperature를 체크박스로 켜고 끄기).
 
-### Plan 27. macOS 내보내기 준비 (arm64, ad-hoc 서명) — [x] 완료 (2026-12-10, 릴리스 dylib 빌드 성공. Godot 내보내기 자체는 미실행. 로그: `agents-logs/20261210-11:35-plan-27-macos-export-arm64-release-1.md`)
+### Plan 27. macOS 내보내기 준비 (universal 템플릿 + arm64 dylib, ad-hoc 서명) — [x] 완료 (2026-12-10, 헤드리스 내보내기 오류 0·내보낸 앱 실행 오류 0·dylib 로드 확인. 로그: `agents-logs/20261210-11:35-plan-27-macos-export-arm64-release-1.md`, `agents-logs/20261210-18:37-plan-27-macos-export-fix-errors-2.md`, `agents-logs/20261210-18:50-plan-27-macos-export-native-lib-path-3.md`)
 
-- [x] `export_presets.cfg` macOS 프리셋 아키텍처 `universal` → `arm64`(네이티브 dylib이 arm64뿐).
+- [x] ~~`export_presets.cfg` macOS 프리셋 아키텍처 `universal` → `arm64`~~ → 공식 템플릿에 `godot_macos_release.arm64`가 없어 `universal`로 되돌림.
 - [x] `native/build/macos/arm64/template_release/weather_vis_zarr.dylib` 빌드(`cmake-release`).
 - [x] 서명: ad-hoc(프리셋 identity 비움, 공증 꺼짐). 팀원 1명에게만 전달하는 학기 프로젝트용.
+- [x] `WeatherVisGodot.sln` 추가(없으면 C# 내보내기 실패).
+- [x] `native/zarr_bridge.gdextension`: macOS 항목에서 아키텍처 태그 제거(`macos.debug`/`macos.release` → arm64 dylib). x86_64 항목이 없는 파일을 가리켜 dylib이 앱에 전혀 안 들어갔다.
+- [x] `scripts/Core/NativeZarrReader.cs`: 내보낸 앱에서 번들 안 dylib(`Contents/Frameworks`, Linux/Windows는 실행 파일 옆)을 찾도록 수정. 못 찾아서 조용히 mock 데이터로 넘어가고 있었다. `Main`이 시작 시 찾은 경로를 출력.
+- [x] `scenes/Main.tscn`: SidebarSection 인스턴스 4곳에 `[editable path=...]` 추가(내보낸 앱에서 자식 패널이 사라져 `Main._Ready`가 실패).
 
 ### Plan 28. macOS 미리보기 스타일 기상 앱 아이콘 제작 및 적용 — [x] 완료 (2026-12-10, SVG/ICNS 생성 및 32~1024px 렌더링·ImageIO 디코딩 검증. 로그: `agents-logs/20261210-18:27-plan-28-app-icon-preview-weather-1.md`)
 

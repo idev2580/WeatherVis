@@ -20,6 +20,9 @@ data/cache/
 # newly downloaded files (e.g. wb2_era5_1440x721_48h.zarr) are ignored
 data/samples/
 
+# Model forecast outputs (rsync from GPU server) and their netCDF conversions
+data/sw_*/
+
 # OS / editor noise
 .DS_Store
 Thumbs.db

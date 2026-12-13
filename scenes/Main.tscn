@@ -94,3 +94,8 @@ size_flags_vertical = 3
 script = ExtResource("9_jobs")
 
 [node name="LoadingPopup" parent="JobRunner" instance=ExtResource("10_popup")]
+
+[editable path="Layout/MainView/LeftPanel/LeftScroll/LeftContent/ImportSection"]
+[editable path="Layout/MainView/LeftPanel/LeftScroll/LeftContent/LoadSection"]
+[editable path="Layout/MainView/LeftPanel/LeftScroll/LeftContent/VisualizationConfigurationPanel/SplitSection"]
+[editable path="Layout/MainView/LeftPanel/LeftScroll/LeftContent/VisualizationConfigurationPanel/SelectorSection"]
