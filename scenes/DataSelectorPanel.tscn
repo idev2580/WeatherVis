@@ -7,8 +7,14 @@ script = ExtResource("1_sel")
 
 [node name="UnifyColorCheck" type="CheckBox" parent="."]
 layout_mode = 2
-tooltip_text = "On: every cell showing raw or mean of the same variable (any dataset, any level) uses one color scale — the min/max over those cells."
-text = "Same color scale per variable (raw / mean)"
+tooltip_text = "On: every cell showing raw or mean of the same variable at the same level (any dataset) uses one color scale — the min/max over those cells."
+text = "Same color scale per variable & level (raw / mean)"
+autowrap_mode = 2
+
+[node name="UnifyDerivedColorCheck" type="CheckBox" parent="."]
+layout_mode = 2
+tooltip_text = "On: squared_error, variance and crps cells of the same variable at the same level (any dataset) share one color scale per kind — crps with crps, variance with variance, squared_error with squared_error."
+text = "Same color scale per variable & level (squared_error / variance / crps)"
 autowrap_mode = 2
 
 [node name="CellList" type="VBoxContainer" parent="."]

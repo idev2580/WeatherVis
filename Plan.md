@@ -408,6 +408,14 @@ scenes/*.tscn ──signal──▶ scripts/*.cs (AppState, DatasetRegistry, Loa
 - [x] `assets/icons/app_icon.icns` 생성: `app_icon.svg`를 `rsvg-convert`로 10개 해상도(16×16 ~ 512×512@2x) 벡터 래스터화 후 Apple 표준 ICNS 컨테이너로 패키징.
 - [x] `project.godot`(`config/icon`, `config/macos_native_icon`) 및 `export_presets.cfg`(macOS 프리셋 `application/icon`)에 앱 아이콘 설정 반영.
 
+### Plan 29. 유도값 컬러 스케일 통일 + 같은 레벨 기준 (A-34) — [x] 완료 (2026-12-18, 회귀 ALL PASS(컬러 통일 16항목)·빌드 오류 0. NativeSmoke는 Godot 4.7 .NET 부재로 미실행. 로그: `agents-logs/20261218-15:24-plan-29-derived-color-scale-per-level-1.md`)
+
+- [x] `ColorScale`: 그룹 키에 레벨 추가. raw/mean 그룹(변수+레벨), 유도값 그룹(변수+레벨+종류).
+- [x] `ChannelOptions.LevelLabel`: 셀 선택의 레벨 값을 데이터셋 간 비교 가능한 문자열로.
+- [x] `AppState.UnifyDerivedColorScale` + 이벤트(기본 꺼짐), `Visualization.OwnRange`에 레벨 포함.
+- [x] `DataSelectorPanel`: 두 번째 체크박스 `UnifyDerivedColorCheck`. 문구·HelpDialog·FROM_SOURCE 갱신.
+- [x] 검증: 회귀(레벨 분리·종류 분리·체크박스 독립), 빌드.
+
 ## Validation Plan
 
 - `dotnet build` + `godot --headless --import` (스캐폴드/매 단계).

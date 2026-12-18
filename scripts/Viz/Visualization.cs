@@ -64,7 +64,7 @@ public partial class Visualization : PanelContainer
     public CellRange? OwnRange =>
         _hasData && _entry is { } e && _state is not null && _cell >= 0 &&
         _cell < _state.CellSelections.Count && _state.CellSelections[_cell] is ChannelSelection sel
-            ? new CellRange(sel.VarName, sel.Derived, e.View.Min, e.View.Max)
+            ? new CellRange(sel.VarName, ChannelOptions.LevelLabel(_state, sel), sel.Derived, e.View.Min, e.View.Max)
             : null;
 
     /// <summary>The range the shader and colorbar currently use (smoke tests read it).</summary>

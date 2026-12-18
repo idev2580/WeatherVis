@@ -128,8 +128,9 @@ dotnet run --project tests/RegressionChecks
    netCDF 파일(`wb2_era5_64x32_sample.nc` 등)도 같은 방법으로 고를 수 있다(디렉터리는 zarr, 파일은 netCDF로 연다).
 2. Load 범위를 샘플의 6스텝(0~30시간)에 맞추고 Load한다. 시간 기준은 `hours since 1959-01-01`이다.
 3. 데이터 선택에서 GT / NoLevel / `2m_temperature` / raw를 고른다.
-   Data Selector 맨 위의 "Same color scale per variable (raw / mean)"을 켜면, 같은 변수를 raw·mean으로 보여 주는
-   모든 셀(데이터셋·레벨 무관, 앙상블 멤버 포함)이 그 셀들의 최소~최댓값을 합친 하나의 컬러 스케일을 쓴다.
+   Data Selector 맨 위의 "Same color scale per variable & level (raw / mean)"을 켜면, 같은 변수·같은 레벨을 raw·mean으로
+   보여 주는 모든 셀(데이터셋 무관, 앙상블 멤버 포함)이 그 셀들의 최소~최댓값을 합친 하나의 컬러 스케일을 쓴다.
+   두 번째 체크박스("... (squared_error / variance / crps)")는 유도값을 같은 변수·레벨·종류끼리(CRPS는 CRPS끼리 등) 맞춘다.
 4. 행×열 분할과 5종 EarthModel을 바꾸고, 재생·프레임 이동·호버 값을 확인한다.
 
 사이드바는 Data Import / Data Load / Screen Split / Data Selector 카드로 구분된다.

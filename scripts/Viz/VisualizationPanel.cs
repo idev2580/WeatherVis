@@ -48,8 +48,9 @@ public partial class VisualizationPanel : GridContainer
     private void OnUnifyChanged(object? sender, EventArgs e) => ApplyColorScales();
 
     /// <summary>
-    /// A-33: gives every cell its displayed range — its own, or the shared
-    /// range of its variable when the unify option is on. Runs whenever a
+    /// A-33/A-34: gives every cell its displayed range — its own, or the
+    /// shared range of its group (variable + level, and kind for derived
+    /// values) when that group's switch is on. Runs whenever a
     /// cell's own range changes, so the shared scale follows cell picks.
     /// </summary>
     public void ApplyColorScales()
@@ -60,7 +61,7 @@ public partial class VisualizationPanel : GridContainer
             if (child is Visualization v && !v.IsQueuedForDeletion()) cells.Add(v);
         var ranges = new CellRange?[cells.Count];
         for (int i = 0; i < cells.Count; i++) ranges[i] = cells[i].OwnRange;
-        var resolved = ColorScale.Resolve(ranges, _state.UnifyColorScale);
+        var resolved = ColorScale.Resolve(ranges, _state.UnifyColorScale, _state.UnifyDerivedColorScale);
         for (int i = 0; i < cells.Count; i++)
             if (resolved[i] is { } r) cells[i].ApplyColorRange(r.Min, r.Max);
     }

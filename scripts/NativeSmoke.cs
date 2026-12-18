@@ -638,21 +638,37 @@ public partial class NativeSmoke : Node
     }
 
     /// <summary>
-    /// A-33: with the DataSelector switch on, ERA5 and NeuralGCM temperature
-    /// cells (raw, different levels) share one min/max; off restores their own.
+    /// A-33/A-34: with the DataSelector raw/mean switch on, ERA5 and NeuralGCM
+    /// temperature cells at the same level share one min/max while a third cell
+    /// at another level keeps its own; the derived switch leaves raw alone; off
+    /// restores own ranges.
     /// </summary>
     private async Task CheckUnifiedColorScale(Main main, WeatherDataset era5, WeatherDataset ngcm)
     {
         var state = main.State;
         var saved = state.CellSelections.ToList();
-        state.TrySetCellSelection(0, new ChannelSelection(era5.Id, 0, "temperature", DerivedKind.Raw, ChannelSelection.NoMember));
-        state.TrySetCellSelection(1, new ChannelSelection(ngcm.Id, 12, "temperature", DerivedKind.Raw, ChannelSelection.NoMember));
+        double common = era5.Levels.Intersect(ngcm.Levels).Max();
+        int eraLv = Array.IndexOf(era5.Levels, common), ngcmLv = Array.IndexOf(ngcm.Levels, common);
+        int otherLv = Array.FindIndex(era5.Levels, l => l != common);
+        int savedRows = state.SplitRows, savedCols = state.SplitCols;
+        if (state.CellCount < 3) state.SetSplit(1, 3);
+        state.TrySetCellSelection(0, new ChannelSelection(era5.Id, eraLv, "temperature", DerivedKind.Raw, ChannelSelection.NoMember));
+        state.TrySetCellSelection(1, new ChannelSelection(ngcm.Id, ngcmLv, "temperature", DerivedKind.Raw, ChannelSelection.NoMember));
+        state.TrySetCellSelection(2, new ChannelSelection(era5.Id, otherLv, "temperature", DerivedKind.Raw, ChannelSelection.NoMember));
         state.EnsureChannels(() => new NativeZarrReader());
         for (int f = 0; f < 4; f++) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
         var panel = (GridContainer)main.FindChild("VisualizationPanel", true, false);
         var cells = panel.GetChildren().OfType<Viz.Visualization>().ToArray();
         var own0 = cells[0].OwnRange ?? throw new Exception("Cell 1 has no data for the color-scale check.");
         var own1 = cells[1].OwnRange ?? throw new Exception("Cell 2 has no data for the color-scale check.");
+        var own2 = cells[2].OwnRange ?? throw new Exception("Cell 3 has no data for the color-scale check.");
+        var derivedCheck = (CheckBox)main.FindChild("UnifyDerivedColorCheck", true, false);
+        derivedCheck.ButtonPressed = true;
+        await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+        if (!state.UnifyDerivedColorScale || cells[0].DisplayRange != (own0.Min, own0.Max))
+            throw new Exception("The derived switch must not change raw cells.");
+        derivedCheck.ButtonPressed = false;
+        await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
         if (cells[0].DisplayRange != (own0.Min, own0.Max) || cells[1].DisplayRange != (own1.Min, own1.Max))
             throw new Exception("With the switch off, cells must use their own ranges.");
         var check = (CheckBox)main.FindChild("UnifyColorCheck", true, false);
@@ -661,10 +677,13 @@ public partial class NativeSmoke : Node
         var shared = (Math.Min(own0.Min, own1.Min), Math.Max(own0.Max, own1.Max));
         if (!state.UnifyColorScale || cells[0].DisplayRange != shared || cells[1].DisplayRange != shared)
             throw new Exception($"Unified scale not shared: {cells[0].DisplayRange} / {cells[1].DisplayRange}, expected {shared}.");
+        if (cells[2].DisplayRange != (own2.Min, own2.Max))
+            throw new Exception("A cell at another level must keep its own range (A-34).");
         check.ButtonPressed = false;
         await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
         if (cells[0].DisplayRange != (own0.Min, own0.Max) || cells[1].DisplayRange != (own1.Min, own1.Max))
             throw new Exception("Turning the switch off did not restore own ranges.");
+        state.SetSplit(savedRows, savedCols);
         for (int c = 0; c < saved.Count; c++) state.TrySetCellSelection(c, saved[c]);
         for (int f = 0; f < 2; f++) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
     }

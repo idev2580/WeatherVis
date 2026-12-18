@@ -135,6 +135,22 @@ public static class ChannelOptions
     };
 
     /// <summary>
+    /// The selection's level value as text ("850", "NoLevel", or "?" when
+    /// unknown). The same physical level gives the same text in every dataset
+    /// (A-34 groups color scales by it).
+    /// </summary>
+    public static string LevelLabel(AppState state, ChannelSelection sel)
+    {
+        if (sel.LevelIndex == ChannelSelection.NoLevel) return "NoLevel";
+        if (sel.IsGroundTruth)
+            return BuildLevelItems(state, sel.DatasetId, sel.VarName)
+                .FirstOrDefault(l => l.Index == sel.LevelIndex)?.Label ?? "?";
+        var d = state.Registry.Datasets.FirstOrDefault(x => x.Id == sel.DatasetId);
+        return d is not null && sel.LevelIndex >= 0 && sel.LevelIndex < d.Levels.Length
+            ? d.Levels[sel.LevelIndex].ToString("g") : "?";
+    }
+
+    /// <summary>
     /// One-line channel label for the visualization cell header (A-8):
     /// "dataset · variable @ level · derived", e.g.
     /// "GT · 2m_temperature @ NoLevel · raw" or
@@ -142,23 +158,9 @@ public static class ChannelOptions
     /// </summary>
     public static string Describe(AppState state, ChannelSelection sel)
     {
-        string ds;
-        string level;
-        if (sel.IsGroundTruth)
-        {
-            ds = "GT";
-            level = sel.LevelIndex == ChannelSelection.NoLevel ? "NoLevel"
-                : BuildLevelItems(state, sel.DatasetId, sel.VarName)
-                    .FirstOrDefault(l => l.Index == sel.LevelIndex)?.Label ?? "?";
-        }
-        else
-        {
-            var d = state.Registry.Datasets.FirstOrDefault(x => x.Id == sel.DatasetId);
-            ds = d?.Name ?? "?";
-            level = sel.LevelIndex == ChannelSelection.NoLevel ? "NoLevel"
-                : (d is not null && sel.LevelIndex >= 0 && sel.LevelIndex < d.Levels.Length
-                    ? d.Levels[sel.LevelIndex].ToString("g") : "?");
-        }
+        string ds = sel.IsGroundTruth ? "GT"
+            : state.Registry.Datasets.FirstOrDefault(x => x.Id == sel.DatasetId)?.Name ?? "?";
+        string level = LevelLabel(state, sel);
         string derived = (sel.Derived, sel.MemberIndex) switch
         {
             (DerivedKind.Raw, >= 0) => $"raw(member {MemberId(state, sel)})",

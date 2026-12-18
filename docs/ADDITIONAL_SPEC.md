@@ -148,13 +148,24 @@
 
 ### 2026-12-09 컬러 스케일 통일 (Plan 26)
 
-- A-33 (2026-12-09, 사용자 요청·답변): DataSelector 패널에 **체크박스 하나**("Same color scale per variable
+- A-33 (2026-12-09, 사용자 요청·답변, **레벨 규칙은 A-34로 변경**): DataSelector 패널에 **체크박스 하나**("Same color scale per variable
   (raw / mean)")를 둔다. 기본값은 꺼짐이다.
   - 켜면 같은 변수(이름 기준)를 **raw 또는 mean**으로 보여 주는 모든 셀이 하나의 최소·최댓값을 공유한다.
     데이터셋(ERA5·NeuralGCM 등)과 레벨(고도)은 따지지 않는다. raw에는 GT·결정론·**앙상블 멤버 raw**가 모두 포함된다.
   - 공유 범위는 **화면에 띄운 해당 셀들의 범위(각 셀의 로드된 모든 프레임 최소~최대)를 합친 것**이다.
     화면에 없는 레벨은 읽지 않는다. 셀 선택이 바뀌면 다시 계산한다.
   - squared_error·variance·CRPS와 다른 변수의 셀은 각자 자기 범위를 쓴다.
+
+### 2026-12-18 유도값 컬러 스케일 통일 + 레벨 기준 (Plan 29)
+
+- A-34 (2026-12-18, 사용자 요청·답변): A-33을 다음과 같이 바꾸고 넓힌다.
+  - **raw/mean도 같은 레벨만** 묶는다: 같은 변수 이름 + 같은 레벨 값(예: 850 hPa)일 때만 범위를 공유한다.
+    데이터셋은 여전히 따지지 않는다. 레벨이 없는 변수(NoLevel)는 NoLevel끼리 묶는다.
+  - squared_error·variance·CRPS도 **종류별로 따로** 묶는다: 같은 변수 + 같은 레벨 + 같은 종류
+    (CRPS는 CRPS끼리, variance는 variance끼리, squared_error는 squared_error끼리. 멤버별 squared_error 포함).
+    종류가 다르면(예: CRPS와 squared_error) 묶지 않는다.
+  - 켜고 끄는 **체크박스는 따로** 둔다: 기존 raw/mean 체크박스 + 새 유도값(squared_error·variance·CRPS) 체크박스.
+    둘 다 기본값은 꺼짐이다.
 
 ## 실측 사실 (WB2 ERA5 64x32, 2026-11-03 확인)
 

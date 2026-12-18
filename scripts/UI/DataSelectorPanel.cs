@@ -67,6 +67,7 @@ public partial class DataSelectorPanel : VBoxContainer
     private VBoxContainer _cellList = null!;
     private Label _statusLabel = null!;
     private CheckBox _unifyCheck = null!;
+    private CheckBox _unifyDerivedCheck = null!;
     private readonly List<CellRow> _rows = new();
     private readonly List<ChannelDraft> _drafts = new();
 
@@ -74,9 +75,12 @@ public partial class DataSelectorPanel : VBoxContainer
     {
         _cellList = GetNode<VBoxContainer>("CellList");
         _statusLabel = GetNode<Label>("StatusLabel");
-        // A-33: one panel-wide switch; raw/mean cells of a variable share a color scale.
+        // A-33/A-34: panel-wide switches; cells of the same variable + level share a
+        // color scale (raw/mean together; each derived kind on its own).
         _unifyCheck = GetNode<CheckBox>("UnifyColorCheck");
         _unifyCheck.Toggled += on => _appState?.SetUnifyColorScale(on);
+        _unifyDerivedCheck = GetNode<CheckBox>("UnifyDerivedColorCheck");
+        _unifyDerivedCheck.Toggled += on => _appState?.SetUnifyDerivedColorScale(on);
         SyncUnifyCheck();
         RefreshAll();
     }
@@ -119,8 +123,9 @@ public partial class DataSelectorPanel : VBoxContainer
 
     private void SyncUnifyCheck()
     {
-        if (_unifyCheck is null || _appState is null) return;
+        if (_unifyCheck is null || _unifyDerivedCheck is null || _appState is null) return;
         _unifyCheck.SetPressedNoSignal(_appState.UnifyColorScale);
+        _unifyDerivedCheck.SetPressedNoSignal(_appState.UnifyDerivedColorScale);
     }
 
     private void OnSelectedCellChanged(object? sender, EventArgs e)

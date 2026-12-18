@@ -1168,35 +1168,61 @@ Check(Math.Abs(TimeUtils.LeadHoursPerUnit("nanoseconds") * 6 * 3.6e12 - 6) < 1e-
     Check(Near(pinched.Zoom, 2), "터치패드: 핀치 2배 = 지도 2배");
 }
 
-// --- A-33: 같은 변수의 raw/mean 컬러 스케일 통일 ---
+// --- A-33/A-34: 같은 변수·레벨의 컬러 스케일 통일 (raw/mean, 유도값 종류별) ---
 {
     var cells = new CellRange?[]
     {
-        new CellRange("temperature", DerivedKind.Raw, 200, 300),      // ERA5 GT, 850hPa
-        new CellRange("temperature", DerivedKind.Raw, 190, 240),      // NeuralGCM 결정론, 50hPa
-        new CellRange("temperature", DerivedKind.Mean, 210, 310),     // 앙상블 평균
-        new CellRange("temperature", DerivedKind.CRPS, 0, 5),         // 유도값: 제외
-        new CellRange("geopotential", DerivedKind.Raw, 1000, 2000),   // 다른 변수
-        null,                                                         // 아직 데이터 없음
+        new CellRange("temperature", "850", DerivedKind.Raw, 200, 300),     // 0 ERA5 GT 850
+        new CellRange("temperature", "850", DerivedKind.Raw, 190, 240),     // 1 NeuralGCM 결정론 850
+        new CellRange("temperature", "850", DerivedKind.Mean, 210, 310),    // 2 앙상블 평균 850
+        new CellRange("temperature", "50", DerivedKind.Raw, 180, 230),      // 3 다른 레벨
+        new CellRange("temperature", "850", DerivedKind.CRPS, 0, 5),        // 4 CRPS 850
+        new CellRange("temperature", "850", DerivedKind.CRPS, 1, 8),        // 5 다른 데이터셋 CRPS 850
+        new CellRange("temperature", "850", DerivedKind.Variance, 0, 3),    // 6 variance 850
+        new CellRange("temperature", "850", DerivedKind.SquaredError, 0, 40), // 7 SE 850
+        new CellRange("temperature", "850", DerivedKind.SquaredError, 2, 60), // 8 SE 멤버 850
+        new CellRange("temperature", "50", DerivedKind.CRPS, 0, 2),         // 9 CRPS 다른 레벨
+        new CellRange("geopotential", "850", DerivedKind.Raw, 1000, 2000),  // 10 다른 변수
+        null,                                                               // 11 데이터 없음
     };
-    var off = ColorScale.Resolve(cells, false);
-    Check(off[0] == (200, 300) && off[1] == (190, 240) && off[2] == (210, 310),
-        "컬러 통일: 끄면 셀마다 자기 범위");
-    var on = ColorScale.Resolve(cells, true);
-    Check(on[0] == (190, 310) && on[1] == (190, 310) && on[2] == (190, 310),
-        "컬러 통일: 켜면 같은 변수 raw·mean(데이터셋·레벨 무관)이 합친 범위를 공유");
-    Check(on[3] == (0, 5), "컬러 통일: squared_error/variance/CRPS는 제외");
-    Check(on[4] == (1000, 2000), "컬러 통일: 다른 변수는 따로");
-    Check(on[5] is null, "컬러 통일: 데이터 없는 셀은 범위 없음, 다른 셀 범위에 영향 없음");
+    var off = ColorScale.Resolve(cells, false, false);
+    bool allOwn = true;
+    for (int i = 0; i < cells.Length; i++)
+        if (cells[i] is CellRange r && off[i] != (r.Min, r.Max)) allOwn = false;
+    Check(allOwn, "컬러 통일: 둘 다 끄면 셀마다 자기 범위");
+
+    var raw = ColorScale.Resolve(cells, true, false);
+    Check(raw[0] == (190, 310) && raw[1] == (190, 310) && raw[2] == (190, 310),
+        "컬러 통일: 같은 변수·같은 레벨 raw·mean(데이터셋 무관)이 합친 범위를 공유");
+    Check(raw[3] == (180, 230), "컬러 통일(A-34): 레벨이 다르면 raw도 따로");
+    Check(raw[4] == (0, 5) && raw[5] == (1, 8) && raw[7] == (0, 40),
+        "컬러 통일: raw/mean 체크박스는 유도값에 영향 없음");
+    Check(raw[10] == (1000, 2000), "컬러 통일: 다른 변수는 따로");
+    Check(raw[11] is null, "컬러 통일: 데이터 없는 셀은 범위 없음, 다른 셀 범위에 영향 없음");
+
+    var der = ColorScale.Resolve(cells, false, true);
+    Check(der[0] == (200, 300) && der[1] == (190, 240), "컬러 통일: 유도값 체크박스는 raw/mean에 영향 없음");
+    Check(der[4] == (0, 8) && der[5] == (0, 8), "컬러 통일(A-34): CRPS는 같은 변수·레벨 CRPS끼리 공유");
+    Check(der[6] == (0, 3), "컬러 통일(A-34): variance는 CRPS·SE와 묶지 않음");
+    Check(der[7] == (0, 60) && der[8] == (0, 60), "컬러 통일(A-34): squared_error(멤버 포함)끼리 공유");
+    Check(der[9] == (0, 2), "컬러 통일(A-34): 레벨이 다르면 CRPS도 따로");
+
+    var both = ColorScale.Resolve(cells, true, true);
+    Check(both[0] == (190, 310) && both[4] == (0, 8) && both[3] == (180, 230),
+        "컬러 통일: 둘 다 켜면 각 그룹이 독립적으로 공유");
     var member = ColorScale.Resolve(new CellRange?[] {
-        new CellRange("t", DerivedKind.Raw, 0, 1), new CellRange("t", DerivedKind.Raw, 5, 6) }, true);
-    Check(member[0] == (0, 6) && member[1] == (0, 6), "컬러 통일: 앙상블 멤버 raw도 포함");
+        new CellRange("t", "NoLevel", DerivedKind.Raw, 0, 1),
+        new CellRange("t", "NoLevel", DerivedKind.Raw, 5, 6) }, true, false);
+    Check(member[0] == (0, 6) && member[1] == (0, 6), "컬러 통일: 앙상블 멤버 raw·NoLevel끼리도 포함");
+
     var st = new AppState();
     int n = 0;
     st.UnifyColorScaleChanged += (_, _) => n++;
-    Check(!st.UnifyColorScale, "컬러 통일: 기본값은 꺼짐");
+    Check(!st.UnifyColorScale && !st.UnifyDerivedColorScale, "컬러 통일: 두 옵션 기본값은 꺼짐");
     st.SetUnifyColorScale(true); st.SetUnifyColorScale(true);
-    Check(st.UnifyColorScale && n == 1, "컬러 통일: 켜면 한 번만 알림");
+    Check(st.UnifyColorScale && !st.UnifyDerivedColorScale && n == 1, "컬러 통일: 켜면 한 번만 알림, 다른 옵션은 그대로");
+    st.SetUnifyDerivedColorScale(true); st.SetUnifyDerivedColorScale(true);
+    Check(st.UnifyDerivedColorScale && n == 2, "컬러 통일: 유도값 옵션도 한 번만 알림");
 }
 
 Console.WriteLine(failures == 0 ? "ALL PASS" : $"{failures} FAILURES");

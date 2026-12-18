@@ -25,8 +25,10 @@ public partial class HelpDialog : AcceptDialog
         "is chosen. The data is read in the background (Cancel keeps the previous channel); " +
         "cells showing the same channel share one copy. squared_error / crps against a ground truth on " +
         "another grid regrid the truth to the forecast grid (area-weighted); the cell title says so. " +
-        "\"Same color scale per variable (raw / mean)\" makes every raw or mean cell of a variable " +
-        "(any dataset, any level, ensemble members included) use one min/max: the range over those cells.\n" +
+        "\"Same color scale per variable & level (raw / mean)\" makes every raw or mean cell of the same " +
+        "variable and level (any dataset, ensemble members included) use one min/max: the range over those cells. " +
+        "The second box does the same for squared_error / variance / crps, each kind on its own " +
+        "(crps with crps, variance with variance, squared_error with squared_error).\n" +
         "[b]5. Playback[/b] — Top bar: first / previous / play-pause / next / last / repeat, " +
         "frame number (type one + Enter) and speed. Two bars share one time axis: Valid = the " +
         "time shown (ground truth and forecast field), Init = the forecast's init time (last " +

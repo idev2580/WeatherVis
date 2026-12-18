@@ -124,7 +124,7 @@ public sealed class AppState
     public void ResetMapView() => SetMapView(MapView.Identity);
 
     /// <summary>
-    /// A-33: raw/mean cells of the same variable share one color scale
+    /// A-33/A-34: raw/mean cells of the same variable and level share one color scale
     /// (see <see cref="ColorScale"/>). Off by default.
     /// </summary>
     public bool UnifyColorScale { get; private set; }
@@ -134,6 +134,20 @@ public sealed class AppState
     {
         if (UnifyColorScale == on) return;
         UnifyColorScale = on;
+        UnifyColorScaleChanged?.Invoke(this, EventArgs.Empty);
+    }
+
+    /// <summary>
+    /// A-34: squared_error / variance / CRPS cells of the same variable, level
+    /// and kind share one color scale. Off by default; independent of
+    /// <see cref="UnifyColorScale"/> (raises the same event).
+    /// </summary>
+    public bool UnifyDerivedColorScale { get; private set; }
+
+    public void SetUnifyDerivedColorScale(bool on)
+    {
+        if (UnifyDerivedColorScale == on) return;
+        UnifyDerivedColorScale = on;
         UnifyColorScaleChanged?.Invoke(this, EventArgs.Empty);
     }
 
