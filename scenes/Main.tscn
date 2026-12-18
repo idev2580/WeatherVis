@@ -1,99 +1,90 @@
-[gd_scene load_steps=11 format=3]
+[gd_scene format=3 uid="uid://dx7i1jhf1h87j"]
 
-[ext_resource type="Script" path="res://scripts/Main.cs" id="1_main"]
+[ext_resource type="Script" uid="uid://c2yu8r32qcahy" path="res://scripts/Main.cs" id="1_main"]
 [ext_resource type="PackedScene" path="res://scenes/TopBar.tscn" id="2_top"]
 [ext_resource type="PackedScene" path="res://scenes/DatasetListPanel.tscn" id="3_list"]
 [ext_resource type="PackedScene" path="res://scenes/DatasetLoadPanel.tscn" id="4_load"]
 [ext_resource type="PackedScene" path="res://scenes/DataSelectorPanel.tscn" id="5_sel"]
 [ext_resource type="PackedScene" path="res://scenes/ScreenSplitController.tscn" id="6_split"]
 [ext_resource type="PackedScene" path="res://scenes/VisualizationPanel.tscn" id="7_viz"]
-
 [ext_resource type="PackedScene" path="res://scenes/SidebarSection.tscn" id="8_section"]
-[ext_resource type="Script" path="res://scripts/UI/JobRunner.cs" id="9_jobs"]
+[ext_resource type="Script" uid="uid://ya65d8vxuarh" path="res://scripts/UI/JobRunner.cs" id="9_jobs"]
 [ext_resource type="PackedScene" path="res://scenes/LoadingPopup.tscn" id="10_popup"]
 
-[node name="Main" type="Control"]
+[node name="Main" type="Control" unique_id=120282711]
 layout_mode = 3
 anchors_preset = 15
 anchor_right = 1.0
 anchor_bottom = 1.0
-grow_horizontal = 1
-grow_vertical = 1
 script = ExtResource("1_main")
 
-[node name="Layout" type="VBoxContainer" parent="."]
+[node name="Layout" type="VBoxContainer" parent="." unique_id=1500293235]
 layout_mode = 1
 anchors_preset = 15
 anchor_right = 1.0
 anchor_bottom = 1.0
-grow_horizontal = 1
-grow_vertical = 1
 
-[node name="TopBar" parent="Layout" instance=ExtResource("2_top")]
+[node name="TopBar" parent="Layout" unique_id=2110373991 instance=ExtResource("2_top")]
 layout_mode = 2
 
-[node name="MainView" type="HBoxContainer" parent="Layout"]
+[node name="MainView" type="HBoxContainer" parent="Layout" unique_id=1025469441]
 layout_mode = 2
 size_flags_vertical = 3
 
-[node name="LeftPanel" type="VBoxContainer" parent="Layout/MainView"]
+[node name="LeftPanel" type="VBoxContainer" parent="Layout/MainView" unique_id=2125245071]
 custom_minimum_size = Vector2(420, 0)
 layout_mode = 2
 
-[node name="LeftScroll" type="ScrollContainer" parent="Layout/MainView/LeftPanel"]
+[node name="LeftScroll" type="ScrollContainer" parent="Layout/MainView/LeftPanel" unique_id=1526490263]
 layout_mode = 2
 size_flags_vertical = 3
 horizontal_scroll_mode = 0
 
-[node name="LeftContent" type="VBoxContainer" parent="Layout/MainView/LeftPanel/LeftScroll"]
+[node name="LeftContent" type="VBoxContainer" parent="Layout/MainView/LeftPanel/LeftScroll" unique_id=1505426457]
 layout_mode = 2
 size_flags_horizontal = 3
 theme_override_constants/separation = 14
 
-[node name="ImportSection" parent="Layout/MainView/LeftPanel/LeftScroll/LeftContent" instance=ExtResource("8_section")]
-layout_mode = 2
+[node name="ImportSection" parent="Layout/MainView/LeftPanel/LeftScroll/LeftContent" unique_id=1679428196 instance=ExtResource("8_section")]
 title = "01  Data Import"
 
-[node name="DatasetList" parent="Layout/MainView/LeftPanel/LeftScroll/LeftContent/ImportSection/Padding/Content" instance=ExtResource("3_list")]
+[node name="DatasetList" parent="Layout/MainView/LeftPanel/LeftScroll/LeftContent/ImportSection/Padding/Content" index="0" unique_id=1986848977 instance=ExtResource("3_list")]
 layout_mode = 2
 
-[node name="LoadSection" parent="Layout/MainView/LeftPanel/LeftScroll/LeftContent" instance=ExtResource("8_section")]
-layout_mode = 2
+[node name="LoadSection" parent="Layout/MainView/LeftPanel/LeftScroll/LeftContent" unique_id=619470252 instance=ExtResource("8_section")]
 title = "02  Data Load"
 
-[node name="DatasetLoad" parent="Layout/MainView/LeftPanel/LeftScroll/LeftContent/LoadSection/Padding/Content" instance=ExtResource("4_load")]
+[node name="DatasetLoad" parent="Layout/MainView/LeftPanel/LeftScroll/LeftContent/LoadSection/Padding/Content" index="0" unique_id=197645953 instance=ExtResource("4_load")]
 layout_mode = 2
 
-[node name="VisualizationConfigurationPanel" type="VBoxContainer" parent="Layout/MainView/LeftPanel/LeftScroll/LeftContent"]
+[node name="VisualizationConfigurationPanel" type="VBoxContainer" parent="Layout/MainView/LeftPanel/LeftScroll/LeftContent" unique_id=325657861]
 layout_mode = 2
 theme_override_constants/separation = 14
 
-[node name="SplitSection" parent="Layout/MainView/LeftPanel/LeftScroll/LeftContent/VisualizationConfigurationPanel" instance=ExtResource("8_section")]
-layout_mode = 2
+[node name="SplitSection" parent="Layout/MainView/LeftPanel/LeftScroll/LeftContent/VisualizationConfigurationPanel" unique_id=1235424687 instance=ExtResource("8_section")]
 title = "03  Screen Split"
 
-[node name="ScreenSplit" parent="Layout/MainView/LeftPanel/LeftScroll/LeftContent/VisualizationConfigurationPanel/SplitSection/Padding/Content" instance=ExtResource("6_split")]
+[node name="ScreenSplit" parent="Layout/MainView/LeftPanel/LeftScroll/LeftContent/VisualizationConfigurationPanel/SplitSection/Padding/Content" index="0" unique_id=299788249 instance=ExtResource("6_split")]
 layout_mode = 2
 
-[node name="SelectorSection" parent="Layout/MainView/LeftPanel/LeftScroll/LeftContent/VisualizationConfigurationPanel" instance=ExtResource("8_section")]
-layout_mode = 2
+[node name="SelectorSection" parent="Layout/MainView/LeftPanel/LeftScroll/LeftContent/VisualizationConfigurationPanel" unique_id=275383922 instance=ExtResource("8_section")]
 title = "04  Data Selector"
 
-[node name="DataSelector" parent="Layout/MainView/LeftPanel/LeftScroll/LeftContent/VisualizationConfigurationPanel/SelectorSection/Padding/Content" instance=ExtResource("5_sel")]
+[node name="DataSelector" parent="Layout/MainView/LeftPanel/LeftScroll/LeftContent/VisualizationConfigurationPanel/SelectorSection/Padding/Content" index="0" unique_id=684092542 instance=ExtResource("5_sel")]
 layout_mode = 2
 
-[node name="RightPanel" type="VBoxContainer" parent="Layout/MainView"]
+[node name="RightPanel" type="VBoxContainer" parent="Layout/MainView" unique_id=2122860374]
 layout_mode = 2
 size_flags_horizontal = 3
 
-[node name="VisualizationPanel" parent="Layout/MainView/RightPanel" instance=ExtResource("7_viz")]
+[node name="VisualizationPanel" parent="Layout/MainView/RightPanel" unique_id=201699941 instance=ExtResource("7_viz")]
 layout_mode = 2
 size_flags_vertical = 3
 
-[node name="JobRunner" type="Node" parent="."]
+[node name="JobRunner" type="Node" parent="." unique_id=1448375478]
 script = ExtResource("9_jobs")
 
-[node name="LoadingPopup" parent="JobRunner" instance=ExtResource("10_popup")]
+[node name="LoadingPopup" parent="JobRunner" unique_id=2134063223 instance=ExtResource("10_popup")]
 
 [editable path="Layout/MainView/LeftPanel/LeftScroll/LeftContent/ImportSection"]
 [editable path="Layout/MainView/LeftPanel/LeftScroll/LeftContent/LoadSection"]
