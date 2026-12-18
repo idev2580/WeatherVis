@@ -282,7 +282,8 @@ public partial class NativeSmoke : Node
             }
             // Import builds the same dataset from either format.
             var registry = new DatasetRegistry();
-            var options = new ImportOptions(TimeConvention.ValidTime);
+            var options = new ImportOptions(TimeConvention.ValidTime,
+                stem == "mini_ensemble" ? "number" : null);
             WeatherDataset fromZarr, fromNc;
             using (var r = new NativeZarrReader()) fromZarr = registry.Build(r, zarrPath, options);
             using (var r = new NativeZarrReader()) fromNc = registry.Build(r, ncPath, options);

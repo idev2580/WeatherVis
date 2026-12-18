@@ -82,12 +82,20 @@ arm64는 해당 CPU용 Godot .NET과 .NET SDK를 준비해야 한다.
 
 ## Windows (x86_64)
 
-Visual Studio 2022의 **Desktop development with C++** 워크로드(MSVC, Windows SDK),
-Git, CMake, Ninja, Python 3.10+, .NET 8 SDK, Godot 4.7.2 .NET을 설치한다.
-**Developer PowerShell for VS 2022 (x64)** 에서 실행한다. `cl`, `cmake`, `ninja`, `python`, `dotnet`이 PATH에 있어야 한다.
-TensorStore 경로가 길어지므로 `C:\src\WeatherVisGodot`처럼 짧은 경로에 checkout한다.
+Visual Studio 2022 이상(2026에서 확인)의 **Desktop development with C++** 워크로드(MSVC, Windows SDK, VS 번들 CMake·Ninja 포함),
+Git, Python 3.10+, .NET 8 SDK(또는 상위 SDK + .NET 8 런타임), Godot 4.7.2 .NET, **NASM**(TensorStore 하위 의존성의 어셈블리)을 설치한다.
 
 ```powershell
+winget install --id NASM.NASM -e
+```
+
+**Developer PowerShell for VS (x64)** 에서 실행한다. `cl`, `cmake`, `ninja`, `python`, `dotnet`, `nasm`이 PATH에 있어야 한다.
+TensorStore 경로가 길어지므로 Windows 긴 경로(LongPathsEnabled)를 켜거나, 짧은 경로에 checkout하거나 `-B C:\wvb\debug`처럼 짧은 빌드 디렉터리를 쓴다.
+시스템 코드 페이지가 UTF-8이 아니면(예: 한국어 cp949) TensorStore 코드 생성 스크립트가 실패하므로 `PYTHONUTF8=1`을 설정한다.
+모든 의존성은 정적 MSVC 런타임(/MT)으로 빌드되며 DLL은 VC++ 재배포 패키지 없이 동작한다.
+
+```powershell
+$env:PYTHONUTF8 = '1'
 $GODOT = 'C:\Tools\Godot\Godot_v4.7.2-stable_mono_win64_console.exe'
 cmake -S native -B native/build/cmake-debug -G Ninja `
   -DCMAKE_BUILD_TYPE=Release -DGODOTCPP_TARGET=template_debug `
@@ -231,5 +239,9 @@ Release export에는 해당 플랫폼의 Godot .NET export template과 release �
 
 실제 실행에서 발견한 Load 시 리더 Open 누락과 변수별 시간 길이 차이의 범위 초과도 수정했다.
 `temperature`의 미포함 시간은 NaN으로 유지한다.
-Windows/Linux와 Intel Mac, Release export는 이 환경에서 직접 실행하지 않았으며 별도 검증이 필요하다.
+Linux와 Intel Mac은 직접 실행하지 않았으며 별도 검증이 필요하다.
+
+2026-12-18, Windows 11 x86_64 / VS 2026 (MSVC 14.51) / AMD Radeon(Vulkan) / Godot 4.7.2 .NET에서 debug·release DLL 빌드,
+회귀 ALL PASS, NativeSmoke(WB2 1.5° 실데이터가 필요한 재생 모드 검사 전까지), `Windows Desktop` 내보내기와 내보낸 exe의 DLL 로드를 확인했다
+([Plan 30 개발 로그](agents-logs/20261218-1734-plan-30-windows-build-export-1.md)).
 자세한 결과는 [Plan 8 개발 로그](agents-logs/20261112-1659-plan-8-native-build-platforms-1.md)에 있다.

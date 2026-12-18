@@ -416,6 +416,14 @@ scenes/*.tscn ──signal──▶ scripts/*.cs (AppState, DatasetRegistry, Loa
 - [x] `DataSelectorPanel`: 두 번째 체크박스 `UnifyDerivedColorCheck`. 문구·HelpDialog·FROM_SOURCE 갱신.
 - [x] 검증: 회귀(레벨 분리·종류 분리·체크박스 독립), 빌드.
 
+### Plan 30. Windows x86_64 네이티브 빌드 및 내보내기 — [x] 완료 (2026-12-18, debug/release DLL 빌드·회귀 ALL PASS·NativeSmoke는 WB2 실데이터 필요 구간 직전까지 통과·내보낸 exe 실행 및 DLL 로드 확인. 로그: `agents-logs/20261218-1734-plan-30-windows-build-export-1.md`)
+
+- [x] `native/CMakeLists.txt`: MSVC 런타임을 전부 정적(/MT)으로 통일(`CMAKE_MSVC_RUNTIME_LIBRARY`, `ABSL_MSVC_STATIC_RUNTIME`). godot-cpp만 /MT라 링크 실패했다.
+- [x] `native/cmake/netcdf_static.cmake`: MSVC에서 `/D_STATIC_INLINE_UCRT_FUNCTIONS=1`(netcdf-c의 `fstat`→`_fstat64` 치환이 정적 CRT와 중복 정의).
+- [x] `export_presets.cfg`: Windows Desktop 프리셋(x86_64, 출력 `../WeatherVisGodot-windows/`).
+- [x] `scripts/NativeSmoke.cs`: netCDF parity의 `mini_ensemble` Import에 앙상블 차원 `number` 지정(Plan 24 이후 한 번도 실행되지 않아 실패하던 검사).
+- [x] FROM_SOURCE.md Windows 절차에 NASM, `PYTHONUTF8=1` 추가.
+
 ## Validation Plan
 
 - `dotnet build` + `godot --headless --import` (스캐폴드/매 단계).
