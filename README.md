@@ -13,9 +13,9 @@ and unzip it. No installation or extra runtime is required.
 
 | OS | Release file | Run |
 |---|---|---|
-| Windows (x86_64) | `WeatherVisGodot-windows-x86_64.zip` | `WeatherVisGodot.exe` |
-| macOS (Apple Silicon) | `WeatherVisGodot-macos.zip` | `WeatherVisGodot.app` |
-| Linux (x86_64) | `WeatherVisGodot-linux-x86_64.zip` | `./WeatherVisGodot.sh` |
+| Windows (x86_64) | `WeatherVisGodot-windows.zip` | `WeatherVisGodot.exe` |
+| macOS (Apple Silicon) | `WeatherVisGodot-macOS.zip` | `WeatherVisGodot.app` |
+| Linux (x86_64) | `WeatherVisGodot-linux-x86_64.zip` | `./WeatherVisGodot` |
 
 A GPU with Vulkan (Windows/Linux) or Metal (macOS) support is required.
 
@@ -27,7 +27,7 @@ A GPU with Vulkan (Windows/Linux) or Metal (macOS) support is required.
   xattr -dr com.apple.quarantine /path/to/WeatherVisGodot.app
   open /path/to/WeatherVisGodot.app
   ```
-- **Linux**: keep all extracted files in the same folder, then run `./WeatherVisGodot.sh`.
+- **Linux**: keep all extracted files in the same folder, then run `./WeatherVisGodot`.
 
 ## 2. Download the data
 
@@ -35,9 +35,9 @@ Download these three netCDF files and put them in any folder (about 16.5 GB in t
 
 | File | Content | Download |
 |---|---|---|
-| `wb2_era5_240x121_2020010100_324h_allvars.nc` | ERA5 ground truth, 1.5°, 2020-01-01 00Z +0–324h, 6h step (~300 MB) | [LINK_PLACEHOLDER_ERA5](#) |
-| `model_a.nc` | Model A ensemble forecast, 25 members, init 2020-01-01 00Z, +6–324h (~7.7 GB) | [LINK_PLACEHOLDER_MODEL_A](#) |
-| `model_b.nc` | Model B ensemble forecast, 25 members, init 2020-01-01 00Z, +6–324h (~7.8 GB) | [LINK_PLACEHOLDER_MODEL_B](#) |
+| `wb2_era5_240x121_2020010100_324h_allvars.nc` | ERA5 ground truth, 1.5°, 2020-01-01 00Z +0–324h, 6h step (~300 MB) | [GT](https://drive.google.com/file/d/1nZ9GTJhk4f8YWlRYSh0uOi0UhEMZNO-2/view?usp=drive_link) |
+| `model_a.nc` | Model A ensemble forecast, 25 members, init 2020-01-01 00Z, +6–324h (~7.7 GB) | [Model A](https://drive.google.com/file/d/1dnQL65GXqQsHjD65UP9Peu_C2uSW5Ajv/view?usp=drive_link) |
+| `model_b.nc` | Model B ensemble forecast, 25 members, init 2020-01-01 00Z, +6–324h (~7.8 GB) | [Model B](https://drive.google.com/file/d/1fyJeKJGmyyVTUUmOj2iKAQf78w5i6fUk/view?usp=drive_link) |
 
 All three share the same 240×121 grid, so the forecasts can be compared against the ground truth directly.
 

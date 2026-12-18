@@ -416,6 +416,12 @@ scenes/*.tscn ──signal──▶ scripts/*.cs (AppState, DatasetRegistry, Loa
 - [x] `DataSelectorPanel`: 두 번째 체크박스 `UnifyDerivedColorCheck`. 문구·HelpDialog·FROM_SOURCE 갱신.
 - [x] 검증: 회귀(레벨 분리·종류 분리·체크박스 독립), 빌드.
 
+### Plan 30. Linux 내보내기 (x86_64, release) — [x] 완료 (2026-12-18, 헤드리스 내보내기 종료 코드 0·ERROR 0, 내보낸 앱 실행 ERROR 0·네이티브 .so 로드 확인. 로그: `agents-logs/20261218-15:31-plan-30-linux-export-debug-so-1.md`)
+
+- [x] ~~네이티브 `template_release` 빌드~~ → 사용자 지시로 중단. C++ 변경이 없어 기존 `template_debug` .so를 `native/build/linux/x86_64/template_release/`에 복사해 사용.
+- [x] 헤드리스 내보내기: Godot 4.7.2 .NET(Godots flatpak 설치본, `XDG_DATA_HOME`으로 템플릿 위치 지정) + `linux_release.x86_64`, 프리셋 `Linux`.
+- [x] 내보낸 앱 실행 확인: ERROR 0, `Native reader library: .../weather_vis_zarr.so`(mock 폴백 아님), `Derived compute: GPU`.
+
 ## Validation Plan
 
 - `dotnet build` + `godot --headless --import` (스캐폴드/매 단계).
