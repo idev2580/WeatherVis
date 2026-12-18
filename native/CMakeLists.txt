@@ -5,6 +5,11 @@ file(WRITE "${CMAKE_CURRENT_SOURCE_DIR}/build/.gdignore" "")
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_POSITION_INDEPENDENT_CODE ON)
+# godot-cpp links the static MSVC runtime (/MT); build every dependency the same
+# way so the DLL links and needs no VC++ redistributable.
+set(CMAKE_MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>" CACHE STRING "MSVC runtime")
+# Abseil overrides the runtime to /MD unless this is set (re2 inherits it).
+set(ABSL_MSVC_STATIC_RUNTIME ON)
 set(BUILD_SHARED_LIBS OFF CACHE BOOL "Static dependencies")
 set(BUILD_TESTING OFF CACHE BOOL "Skip dependency tests")
 set(GODOTCPP_BUILD_PROFILE "${CMAKE_CURRENT_SOURCE_DIR}/build_profile.json" CACHE FILEPATH "Minimal bridge API")

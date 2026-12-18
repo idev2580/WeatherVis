@@ -30,7 +30,9 @@ set(WZ_ZLIB_LIBRARY "$<TARGET_FILE:ZLIB_zlib_impl>")
 # Chromium zlib: zconf.h가 chromeconf.h로 심볼 이름을 바꾸지 않도록 TensorStore와 같은 정의를 쓴다.
 set(WZ_DEP_C_FLAGS "${CMAKE_C_FLAGS} -DCHROMIUM_ZLIB_NO_CHROMECONF")
 if(MSVC)
-  set(WZ_DEP_C_FLAGS "${CMAKE_C_FLAGS} /DCHROMIUM_ZLIB_NO_CHROMECONF")
+  # netcdf-c maps fstat to _fstat64; with the static CRT (/MT) the UCRT inline
+  # fstat then becomes a second _fstat64 definition unless the inlines are static.
+  set(WZ_DEP_C_FLAGS "${CMAKE_C_FLAGS} /DCHROMIUM_ZLIB_NO_CHROMECONF /D_STATIC_INLINE_UCRT_FUNCTIONS=1")
 endif()
 
 if(WIN32)

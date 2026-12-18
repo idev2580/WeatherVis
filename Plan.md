@@ -37,13 +37,13 @@ scenes/*.tscn ──signal──▶ scripts/*.cs (AppState, DatasetRegistry, Loa
 
 ## Steps
 
-### Plan 0. 프로젝트 스캐폴드 — [x] 완료 (2026-11-03, 로그: `agents-logs/20261103-17:56-plan-0-scaffold-godot-sdk-1.md`)
+### Plan 0. 프로젝트 스캐폴드 — [x] 완료 (2026-11-03, 로그: `agents-logs/20261103-1756-plan-0-scaffold-godot-sdk-1.md`)
 
 - `project.godot` (Godot 4.7 .NET, 렌더러 Forward+, 데스크탑 윈도우 크기 1600×900), `WeatherVisGodot.csproj` (.NET 8, Godot.NET.Sdk), `.gitignore`(Godot .NET 표준 + `native/build/`, `data/cache/`).
 - 디렉토리: `scenes/`, `scripts/Core/`, `scripts/UI/`, `scripts/Viz/`, `shaders/`, `native/`, `tests/`, `data/samples/`, `agents-logs/`.
 - 검증: `godot --headless --import` 성공, `dotnet build` 성공. (현재 환경: `godot` 미설치, `dotnet 10.0.401` 확인 — Godot 4.7 .NET 설치가 선행 조건)
 
-### Plan 1. Zarr 브리지 (GDExtension + TensorStore) — [x] 완료 (2026-11-03, C# 검증됨. 네이티브 컴파일 및 실행은 Plan 8에서 검증 완료. 로그: `agents-logs/20261103-18:30-plan-1-zarr-bridge-spike-pending-1.md`)
+### Plan 1. Zarr 브리지 (GDExtension + TensorStore) — [x] 완료 (2026-11-03, C# 검증됨. 네이티브 컴파일 및 실행은 Plan 8에서 검증 완료. 로그: `agents-logs/20261103-1830-plan-1-zarr-bridge-spike-pending-1.md`)
 
 - 파일: `native/SConstruct`, `native/src/zarr_bridge.h/.cpp`, `native/zarr_bridge.gdextension`, `scripts/Core/ZarrBridge.cs`, `scripts/Core/ZarrSchema.cs`.
 - 기능:
@@ -52,7 +52,7 @@ scenes/*.tscn ──signal──▶ scripts/*.cs (AppState, DatasetRegistry, Loa
   - TensorStore 사용은 [ALLOWED_LIBRARIES.md](ALLOWED_LIBRARIES.md)에 등재済. 추가 필요시 사용자에게 질의 후 추가.
 - 검증: 합성 zarr 픽스처(`data/samples/mini_forecast.zarr`, `mini_gt.zarr`)를 브리지 경유로 읽어 차원/값 일치 확인. native 미빌드 환경에서는 `ZarrBridgeMock`(합성 사인파 생성) 폴백으로 UI 개발 병행.
 
-### Plan 2. 데이터셋 모델 + Import — [x] 완료 (2026-11-03, 코어 15/15 검증, 빌드 0 오류. 로그: `agents-logs/20261103-19:10-plan-2-dataset-import-core-verified-1.md`)
+### Plan 2. 데이터셋 모델 + Import — [x] 완료 (2026-11-03, 코어 15/15 검증, 빌드 0 오류. 로그: `agents-logs/20261103-1910-plan-2-dataset-import-core-verified-1.md`)
 
 - 파일: `scripts/Core/WeatherDataset.cs`, `DatasetRegistry.cs`, `TimeConvention.cs`, `scenes/ImportDialog.tscn`, `scripts/UI/ImportDialog.cs`.
 - 기능:
@@ -76,7 +76,7 @@ scenes/*.tscn ──signal──▶ scripts/*.cs (AppState, DatasetRegistry, Loa
 - 기능: `Initial/Prev/Play-Pause/Next/End/Repeat`, 프레임 인덱스·시각 표시, TimeSlider(슬라이더↔텍스트 동기화), Prediction 리드타임 선택(로드 상한 내). `PlaybackState.current_frame → DataCache.slice(t) → VisualizationPanel` 단방향 흐름.
 - 검증: 프레임 이동 시 모든 Visualization 동기 갱신, 반복 재생 루프 확인.
 
-### Plan 5. DataSelector + 파생값 — [x] 완료 (2026-11-04, 회귀 ALL PASS·가우시안 대조·캐시 roundtrip, 빌드 0 오류. 로그: `agents-logs/20261104-19:37-plan-5-dataselector-derived-done-1.md`)
+### Plan 5. DataSelector + 파생값 — [x] 완료 (2026-11-04, 회귀 ALL PASS·가우시안 대조·캐시 roundtrip, 빌드 0 오류. 로그: `agents-logs/20261104-1937-plan-5-dataselector-derived-done-1.md`)
 
 - SPEC 근거: 데이터 선택자는 Dataset Load 이후에 활성화되며 데이터셋 선택, 레벨 선택, 변수 선택, 유도값 선택을 드롭다운으로 제공한다. GT만큼은 개별 데이터셋이 아니라 `GT` 단일 항목으로 선택한다. Deterministic은 `raw`·`SquaredError`를, Ensemble은 `raw(member#)`·`SquaredError(member#)`·`mean`·`variance`·`CRPS`를 제공한다. 유도값은 표출 선택 시 Compute Shader로 계산하거나, 로드 확정 시점에 미리 계산해 캐싱한다(캐시 파일에 저장).
 - 순서 사유: SPEC의 GPU 업로드 주체가 DataSelector의 채널 선택이므로(최적화 정책 3), 채널 선택 상태와 파생값 계산을 Visualization보다 먼저 구현한다(사용자 결정 A-5). DataSelectorPanel이 제어할 "선택한 Visualization" 셀은 다음 계획에서 생기므로, Plan 5에서는 셀별 선택 상태를 `AppState`가 기본값으로 보유하고 DataSelectorPanel이 이를 편집한다(프로젝트 Approach의 상태 단일 소유 원칙).
@@ -91,7 +91,7 @@ scenes/*.tscn ──signal──▶ scripts/*.cs (AppState, DatasetRegistry, Loa
   - 타입별 드롭다운 옵션 구성을 headless 패널 상태로 확인한다(GT 단일 항목, Deterministic/Ensemble 옵션 분기, 멤버 미선택 거부).
   - 합성 가우시안 픽스처로 mean/variance 해석값 대조, CRPS 단조성(스프레드 증가→CRPS 증가) 확인.
 
-### Plan 6. Visualization + 셰이더 (핵심) — [x] 완료 (2026-11-04, 엔진 스모크 21/21·5종 투영 스크린샷 육안 확인·회귀 §19~22. 로그: `agents-logs/20261104-19:37-plan-6-visualization-shader-done-1.md`)
+### Plan 6. Visualization + 셰이더 (핵심) — [x] 완료 (2026-11-04, 엔진 스모크 21/21·5종 투영 스크린샷 육안 확인·회귀 §19~22. 로그: `agents-logs/20261104-1937-plan-6-visualization-shader-done-1.md`)
 
 - SPEC 근거: 오른쪽 패널은 왼쪽 패널 설정에 따라 여러 Visualization을 표출한다. `VisualizationPanel`은 여러 Visualization을 담는 Container이고, 셀인 `Visualization`의 구성은 Label(if set) + EarthModel(Sphere | EquiangularGrid | Mercator | Robinson | Mollweide) + Colorbar이다. `ScreenSplitController`는 LeftPanel > VisualizationConfigurationPanel 소속으로 VisualizationPanel을 얼마나·어떻게 나눌지 정의한다. 최적화 정책상 Fragment Shader가 픽셀의 위경도를 구해 텍스쳐 샘플링하고(샘플러 기본 nearest), 호버도 셰이더와 동일하게 위경도+격자값을 읽는다. GPU 업로드는 DataSelector(Plan 5)의 채널 선택 시 해당 채널 전체 Sequence를 `Texture2DArray`로 1회만 올리고 애니메이션 중 실시간 로딩을 하지 않는다. UI 골격은 `.tscn`, 로직은 C#이다.
 - 순서 사유: 표시 채널이 Plan 5의 DataSelector에서 나오므로 Visualization을 뒤에 구현한다(사용자 결정 A-5). 구 Plan 5의 임시 채널 규칙안은 폐기한다.
@@ -118,13 +118,13 @@ scenes/*.tscn ──signal──▶ scripts/*.cs (AppState, DatasetRegistry, Loa
   - 프레임 이동 시 전체 셀 동기 갱신을 확인한다.
 - 선택된 셀 표시는 테두리 강조로 한다(사용자 결정 A-6).
 
-### Plan 7. 설정/도움말, 캐시, 마무리 — [x] 완료 (2026-11-04, 회귀 156/156·스모크 15/15·빌드 0 오류. 로그: `agents-logs/20261104-19:51-plan-7-settings-help-cache-1.md`)
+### Plan 7. 설정/도움말, 캐시, 마무리 — [x] 완료 (2026-11-04, 회귀 156/156·스모크 15/15·빌드 0 오류. 로그: `agents-logs/20261104-1951-plan-7-settings-help-cache-1.md`)
 
 - 파일: `scenes/SettingsDialog.tscn`, `scenes/HelpDialog.tscn`, `scripts/UI/SettingsDialog.cs`, `scripts/UI/HelpDialog.cs`, `scripts/Core/CacheStore.cs`, `tests/` 확장(§23~28: Import 판별, GT 중복, Load 허용, 파생값 단위테스트, 캐시).
 - 기능: Settings(캐시 경로·캐시 지우기·최근접 고정 표시), Help(조작법). 회귀는 기존 `RegressionChecks` 하네스(`dotnet run`) 확장으로 수행.
 - 검증: 전체 SPEC 체크리스트(§Success Criteria) 대응 시나리오를 엔진 스모크로 1회 + 회귀 156개 전부 통과.
 
-### Plan 8. 네이티브 통합 빌드 및 플랫폼별 실행 문서 — [x] 완료 (2026-11-12, macOS arm64 네이티브·GPU 실행 및 회귀 159/159. 로그: `agents-logs/20261112-16:59-plan-8-native-build-platforms-1.md`)
+### Plan 8. 네이티브 통합 빌드 및 플랫폼별 실행 문서 — [x] 완료 (2026-11-12, macOS arm64 네이티브·GPU 실행 및 회귀 159/159. 로그: `agents-logs/20261112-1659-plan-8-native-build-platforms-1.md`)
 
 - TensorStore와 godot-cpp의 재현 가능한 빌드를 구성하고 현재 macOS arm64에서 GDExtension을 컴파일한다.
 - 실제 Zarr 샘플의 네이티브 읽기, C# 회귀, Godot 통합 실행을 검증하고 발견한 빌드/연동 오류를 수정한다.
@@ -150,7 +150,7 @@ scenes/*.tscn ──signal──▶ scripts/*.cs (AppState, DatasetRegistry, Loa
 - [x] 빌드 및 기존 회귀 검증 결과를 개발 이력에 기록한다.
 - 실제 UI Import/Load 버튼 검증은 시도했으나, PATH의 Godot이 C# 미지원 일반판이므로 실행하지 못했다. `wb2_era5_1440x721_48h.zarr`의 버튼 로드 성공 여부는 .NET Godot에서 추가 확인이 필요하다.
 
-### Plan 12. WB2 다운로드 스크립트 정리 + NeuralGCM 비교 샘플 — [x] 완료 (2026-12-08, 샘플 4종 다운로드·재오픈 검증. 앱 Import/Load는 .NET Godot 부재로 미확인. 로그: `agents-logs/20261208-12:30-plan-12-wb2-download-neuralgcm-samples-1.md`)
+### Plan 12. WB2 다운로드 스크립트 정리 + NeuralGCM 비교 샘플 — [x] 완료 (2026-12-08, 샘플 4종 다운로드·재오픈 검증. 앱 Import/Load는 .NET Godot 부재로 미확인. 로그: `agents-logs/20261208-1230-plan-12-wb2-download-neuralgcm-samples-1.md`)
 
 - 사용자 결정(2026-12-08): 비교는 NeuralGCM 1.5°(240×121 등각)와 ERA5 1.5°(240×121 등각)로 한다.
   샘플은 초기시각 2020-01-01 00Z 1개, 앙상블+결정론, `temperature`·`geopotential` 13레벨,
@@ -187,7 +187,7 @@ scenes/*.tscn ──signal──▶ scripts/*.cs (AppState, DatasetRegistry, Loa
 
 공통 제약: 지금 이 장비에는 .NET 판 Godot이 없다(Plan 11/12와 같은 상황). 그래서 UI·GPU 검증(5~8, 팝업, compute)은 .NET Godot 4.7을 설치하거나 사용자가 직접 실행해야 한다. 코어 로직은 `tests/RegressionChecks`로 검증한다.
 
-### Plan 13. Data Selector 선택 상태 정리 (항목 4, 9) — [x] 완료 (2026-12-08, 회귀 ALL PASS·headless/GPU 스모크 통과·스크린샷 확인. 로그: `agents-logs/20261208-15:59-plan-13-selector-explicit-pick-derived-member-1.md`)
+### Plan 13. Data Selector 선택 상태 정리 (항목 4, 9) — [x] 완료 (2026-12-08, 회귀 ALL PASS·headless/GPU 스모크 통과·스크린샷 확인. 로그: `agents-logs/20261208-1559-plan-13-selector-explicit-pick-derived-member-1.md`)
 
 - [x] `AppState` 셀 선택을 `ChannelSelection?`로 바꿨다. `SyncCellsToSplit`/`Load`의 기본값 자동 채움과 `ChannelOptions.DefaultSelection`을 삭제했다. 데이터셋이 제거되어 무효가 된 셀은 비운다(A-17).
 - [x] 선택 중인 상태는 `Core/ChannelDraft.cs`(순수 C#)가 관리한다. 드롭다운 첫 항목은 "— select —"이고, 모든 항목을 골라야 셀에 채널이 들어간다. 선택지가 하나뿐인 항목(NoLevel, GT의 raw)만 자동으로 채워진다. 상위 항목을 바꾸면 여전히 유효한 하위 선택(같은 변수, 같은 레벨 값, 같은 유도값)은 유지된다.
@@ -196,7 +196,7 @@ scenes/*.tscn ──signal──▶ scripts/*.cs (AppState, DatasetRegistry, Loa
 - [x] `Visualization`: 선택이 없으면 텍스처를 만들지 않고 "Select data in the Data Selector."를 표시한다.
 - [x] 회귀: Load 후 셀이 비어 있음, 초안 단계별 미완성/완성, 집계값 선택 시 멤버 제거, 데이터셋 전환 시 선택 유지, Derived/Member 분기를 검증했다. NativeSmoke는 드롭다운을 사용자처럼 골라서 검증하고, `--screenshot=<path>` 옵션을 추가했다.
 
-### Plan 14. Init/Valid-time 자동 판별 (항목 3) — [x] 완료 (2026-12-08, 회귀 ALL PASS·headless/GPU 스모크·스크린샷 확인. 로그: `agents-logs/20261208-16:03-plan-14-convention-detection-dim-alias-1.md`)
+### Plan 14. Init/Valid-time 자동 판별 (항목 3) — [x] 완료 (2026-12-08, 회귀 ALL PASS·headless/GPU 스모크·스크린샷 확인. 로그: `agents-logs/20261208-1603-plan-14-convention-detection-dim-alias-1.md`)
 
 - [x] 네이티브: schema JSON의 배열마다 문자열 attrs(`units`, `standard_name`, `long_name` 등)를 `attrs`로 내보낸다. 제어문자 JSON 이스케이프를 보강했고, Linux debug `.so`를 다시 빌드했다. `ZarrArraySchema`에 `Attrs`를 추가했다.
 - [x] `Core/ConventionDetector.cs`. 규칙 순서:
@@ -214,7 +214,7 @@ scenes/*.tscn ──signal──▶ scripts/*.cs (AppState, DatasetRegistry, Loa
 - [x] 합성 픽스처(`mini_forecast`/`mini_ensemble`)의 time에 `long_name: "valid time"`을 추가했다. 실제로 그렇게 만들어진 데이터이고, `tools/make_fixtures.py`와 Mock도 일치시켰다.
 - [x] 회귀: 규칙별 합성 스키마, NeuralGCM과 같은 attrs → Init(추정), 별칭, 역할 기반 Import(`forecast_reference_time` 축 스토어). 스모크: 네이티브 attrs 전달, 실제 NeuralGCM → Init(추정), 다이얼로그 표시.
 
-### Plan 15. 백그라운드 작업 기반 + 로딩 팝업 (항목 2) — [x] 완료 (2026-12-08, 회귀 ALL PASS·headless/GPU 스모크·스크린샷 확인. 로그: `agents-logs/20261208-16:08-plan-15-background-jobs-loading-popup-1.md`)
+### Plan 15. 백그라운드 작업 기반 + 로딩 팝업 (항목 2) — [x] 완료 (2026-12-08, 회귀 ALL PASS·headless/GPU 스모크·스크린샷 확인. 로그: `agents-logs/20261208-1608-plan-15-background-jobs-loading-popup-1.md`)
 
 - [x] `UI/JobRunner.cs`(Main.tscn의 노드). 동작 방식:
   - 작업은 `Task.Run`(스레드 풀)에서 실행한다. `await` 이후는 Godot 동기화 컨텍스트에 의해 메인 스레드에서 이어진다.
@@ -366,7 +366,7 @@ scenes/*.tscn ──signal──▶ scripts/*.cs (AppState, DatasetRegistry, Loa
 - [x] Load 패널: Lead cap 행을 없애고, 도움말을 모드별 의미로 다시 쓴다. HelpDialog도 고친다.
 - [x] 검증: 회귀, 실데이터 재현(ERA5 + NeuralGCM 앙상블), 헤드리스·GPU 스모크, 스크린샷.
 
-### Plan 24. netCDF 읽기 + 샘플 netCDF 변환 (A-28, A-29) — [x] 완료 (2026-12-09, 네이티브 parity 8/8·C# Import 8/8·회귀 ALL PASS. NativeSmoke는 Godot 4.7 .NET 부재로 미실행. 로그: `agents-logs/20261209-12:32-plan-24-netcdf-static-link-convert-1.md`)
+### Plan 24. netCDF 읽기 + 샘플 netCDF 변환 (A-28, A-29) — [x] 완료 (2026-12-09, 네이티브 parity 8/8·C# Import 8/8·회귀 ALL PASS. NativeSmoke는 Godot 4.7 .NET 부재로 미실행. 로그: `agents-logs/20261209-1232-plan-24-netcdf-static-link-convert-1.md`)
 
 - [x] 네이티브: `native/cmake/netcdf_static.cmake`에서 HDF5 1.14.6·netcdf-c 4.9.3을 ExternalProject로 정적 빌드(zlib은 TensorStore가 빌드한 것을 공유)하고 `weather_vis_zarr`에 링크한다.
 - [x] 네이티브: `wz_open`이 경로가 파일이면 netCDF(`nc_open`)로 연다. `wz_schema_json`/`wz_read_f32`/`wz_read_f64`는 같은 C ABI로 netCDF 변수(차원 이름·dtype·문자열 속성·`time` units)를 내보낸다(`native/src/netcdf_backend.cpp`).
@@ -374,7 +374,7 @@ scenes/*.tscn ──signal──▶ scripts/*.cs (AppState, DatasetRegistry, Loa
 - [x] 변환: `data/scripts/zarr_to_netcdf.py`(zarr 배열 단위 복사 + netCDF4, zlib 압축, zarr 청크 유지) 추가, `requirements-data.txt`에 `netCDF4` 추가. `data/samples`의 zarr 8종을 전부 `.nc`로 변환했다(zarr 유지).
 - [x] 검증: 네이티브 빌드, zarr/netCDF 값 일치(네이티브 ctypes), C# `DatasetRegistry.Build` Import, 기존 회귀. `NativeSmoke`에 netCDF parity 검사 추가.
 
-### Plan 25. 평면 확대·축소·이동 (A-31) — [x] 완료 (2026-12-09, 회귀 ALL PASS(확대·이동 13항목)·빌드 오류 0. NativeSmoke/실제 마우스 조작은 Godot 4.7 .NET 부재로 미실행. 로그: `agents-logs/20261209-13:20-plan-25-flat-zoom-pan-shared-1.md`)
+### Plan 25. 평면 확대·축소·이동 (A-31) — [x] 완료 (2026-12-09, 회귀 ALL PASS(확대·이동 13항목)·빌드 오류 0. NativeSmoke/실제 마우스 조작은 Godot 4.7 .NET 부재로 미실행. 로그: `agents-logs/20261209-1320-plan-25-flat-zoom-pan-shared-1.md`)
 
 - [x] `scripts/Core/MapView.cs`: 화면 UV → 지도 UV(`중심 + (UV − 0.5) / 배율`), 마우스 위치 고정 확대, 드래그 이동, 1~32배·지도 끝 제한.
 - [x] `AppState`: 공유 `MapView` + `MapViewChanged`, `ZoomMapAt`/`PanMap`/`ResetMapView`. 투영을 바꾸면 전체 지도로 초기화.
@@ -383,7 +383,7 @@ scenes/*.tscn ──signal──▶ scripts/*.cs (AppState, DatasetRegistry, Loa
 - [x] 검증: 회귀(MapView 수식·AppState 공유·호버 역변환), NativeSmoke에 셀별 셰이더 파라미터 공유 검사 추가.
 - [x] 후속(A-32): 터치패드 두 손가락 스크롤·핀치도 확대·축소(평면·구면). `scripts/Core/ZoomSteps.cs`.
 
-### Plan 26. 같은 변수 컬러 스케일 통일 옵션 (A-33) — [x] 완료 (2026-12-09, 회귀 ALL PASS(신규 8항목)·빌드 오류 0. NativeSmoke는 Godot 4.7 .NET 부재로 미실행. 로그: `agents-logs/20261209-13:50-plan-26-unified-color-scale-1.md`)
+### Plan 26. 같은 변수 컬러 스케일 통일 옵션 (A-33) — [x] 완료 (2026-12-09, 회귀 ALL PASS(신규 8항목)·빌드 오류 0. NativeSmoke는 Godot 4.7 .NET 부재로 미실행. 로그: `agents-logs/20261209-1350-plan-26-unified-color-scale-1.md`)
 
 - [x] `scripts/Core/ColorScale.cs`: 셀별 자기 범위 → 표시 범위. 켜면 raw/mean을 변수 이름으로 묶어 합친 범위.
 - [x] `AppState.UnifyColorScale` + `UnifyColorScaleChanged`(기본 꺼짐).
@@ -392,7 +392,7 @@ scenes/*.tscn ──signal──▶ scripts/*.cs (AppState, DatasetRegistry, Loa
 - [x] `DataSelectorPanel`: 맨 위 체크박스 `UnifyColorCheck`. HelpDialog, README.
 - [x] 검증: 회귀(묶는 규칙·제외 대상·멤버 포함·기본값), NativeSmoke(ERA5 50hPa + NeuralGCM 1000hPa temperature를 체크박스로 켜고 끄기).
 
-### Plan 27. macOS 내보내기 준비 (universal 템플릿 + arm64 dylib, ad-hoc 서명) — [x] 완료 (2026-12-10, 헤드리스 내보내기 오류 0·내보낸 앱 실행 오류 0·dylib 로드 확인. 로그: `agents-logs/20261210-11:35-plan-27-macos-export-arm64-release-1.md`, `agents-logs/20261210-18:37-plan-27-macos-export-fix-errors-2.md`, `agents-logs/20261210-18:50-plan-27-macos-export-native-lib-path-3.md`)
+### Plan 27. macOS 내보내기 준비 (universal 템플릿 + arm64 dylib, ad-hoc 서명) — [x] 완료 (2026-12-10, 헤드리스 내보내기 오류 0·내보낸 앱 실행 오류 0·dylib 로드 확인. 로그: `agents-logs/20261210-1135-plan-27-macos-export-arm64-release-1.md`, `agents-logs/20261210-1837-plan-27-macos-export-fix-errors-2.md`, `agents-logs/20261210-1850-plan-27-macos-export-native-lib-path-3.md`)
 
 - [x] ~~`export_presets.cfg` macOS 프리셋 아키텍처 `universal` → `arm64`~~ → 공식 템플릿에 `godot_macos_release.arm64`가 없어 `universal`로 되돌림.
 - [x] `native/build/macos/arm64/template_release/weather_vis_zarr.dylib` 빌드(`cmake-release`).
@@ -402,13 +402,13 @@ scenes/*.tscn ──signal──▶ scripts/*.cs (AppState, DatasetRegistry, Loa
 - [x] `scripts/Core/NativeZarrReader.cs`: 내보낸 앱에서 번들 안 dylib(`Contents/Frameworks`, Linux/Windows는 실행 파일 옆)을 찾도록 수정. 못 찾아서 조용히 mock 데이터로 넘어가고 있었다. `Main`이 시작 시 찾은 경로를 출력.
 - [x] `scenes/Main.tscn`: SidebarSection 인스턴스 4곳에 `[editable path=...]` 추가(내보낸 앱에서 자식 패널이 사라져 `Main._Ready`가 실패).
 
-### Plan 28. macOS 미리보기 스타일 기상 앱 아이콘 제작 및 적용 — [x] 완료 (2026-12-10, SVG/ICNS 생성 및 32~1024px 렌더링·ImageIO 디코딩 검증. 로그: `agents-logs/20261210-18:27-plan-28-app-icon-preview-weather-1.md`)
+### Plan 28. macOS 미리보기 스타일 기상 앱 아이콘 제작 및 적용 — [x] 완료 (2026-12-10, SVG/ICNS 생성 및 32~1024px 렌더링·ImageIO 디코딩 검증. 로그: `agents-logs/20261210-1827-plan-28-app-icon-preview-weather-1.md`)
 
 - [x] `assets/icons/app_icon.svg` 제작: macOS 미리보기(Preview) 스타일(흰 테두리 squircle 카드 + 우하단 금속 베젤·다크 핸들 확대경)에 기상 정보 시각화(WeatherVis Viridis 컬러맵 기반 기상장, 위경도 격자, 등압선, 해·구름, 미니 컬러바, 렌즈 내부 확대된 등각 격자 셀과 저기압 바람 유선) 결합. Godot ThorVG 호환을 위해 `<filter>`/`<text>` 미사용.
 - [x] `assets/icons/app_icon.icns` 생성: `app_icon.svg`를 `rsvg-convert`로 10개 해상도(16×16 ~ 512×512@2x) 벡터 래스터화 후 Apple 표준 ICNS 컨테이너로 패키징.
 - [x] `project.godot`(`config/icon`, `config/macos_native_icon`) 및 `export_presets.cfg`(macOS 프리셋 `application/icon`)에 앱 아이콘 설정 반영.
 
-### Plan 29. 유도값 컬러 스케일 통일 + 같은 레벨 기준 (A-34) — [x] 완료 (2026-12-18, 회귀 ALL PASS(컬러 통일 16항목)·빌드 오류 0. NativeSmoke는 Godot 4.7 .NET 부재로 미실행. 로그: `agents-logs/20261218-15:24-plan-29-derived-color-scale-per-level-1.md`)
+### Plan 29. 유도값 컬러 스케일 통일 + 같은 레벨 기준 (A-34) — [x] 완료 (2026-12-18, 회귀 ALL PASS(컬러 통일 16항목)·빌드 오류 0. NativeSmoke는 Godot 4.7 .NET 부재로 미실행. 로그: `agents-logs/20261218-1524-plan-29-derived-color-scale-per-level-1.md`)
 
 - [x] `ColorScale`: 그룹 키에 레벨 추가. raw/mean 그룹(변수+레벨), 유도값 그룹(변수+레벨+종류).
 - [x] `ChannelOptions.LevelLabel`: 셀 선택의 레벨 값을 데이터셋 간 비교 가능한 문자열로.
@@ -421,6 +421,14 @@ scenes/*.tscn ──signal──▶ scripts/*.cs (AppState, DatasetRegistry, Loa
 - [x] ~~네이티브 `template_release` 빌드~~ → 사용자 지시로 중단. C++ 변경이 없어 기존 `template_debug` .so를 `native/build/linux/x86_64/template_release/`에 복사해 사용.
 - [x] 헤드리스 내보내기: Godot 4.7.2 .NET(Godots flatpak 설치본, `XDG_DATA_HOME`으로 템플릿 위치 지정) + `linux_release.x86_64`, 프리셋 `Linux`.
 - [x] 내보낸 앱 실행 확인: ERROR 0, `Native reader library: .../weather_vis_zarr.so`(mock 폴백 아님), `Derived compute: GPU`.
+
+### Plan 30. Windows x86_64 네이티브 빌드 및 내보내기 — [x] 완료 (2026-12-18, debug/release DLL 빌드·회귀 ALL PASS·NativeSmoke는 WB2 실데이터 필요 구간 직전까지 통과·내보낸 exe 실행 및 DLL 로드 확인. 로그: `agents-logs/20261218-1734-plan-30-windows-build-export-1.md`)
+
+- [x] `native/CMakeLists.txt`: MSVC 런타임을 전부 정적(/MT)으로 통일(`CMAKE_MSVC_RUNTIME_LIBRARY`, `ABSL_MSVC_STATIC_RUNTIME`). godot-cpp만 /MT라 링크 실패했다.
+- [x] `native/cmake/netcdf_static.cmake`: MSVC에서 `/D_STATIC_INLINE_UCRT_FUNCTIONS=1`(netcdf-c의 `fstat`→`_fstat64` 치환이 정적 CRT와 중복 정의).
+- [x] `export_presets.cfg`: Windows Desktop 프리셋(x86_64, 출력 `../WeatherVisGodot-windows/`).
+- [x] `scripts/NativeSmoke.cs`: netCDF parity의 `mini_ensemble` Import에 앙상블 차원 `number` 지정(Plan 24 이후 한 번도 실행되지 않아 실패하던 검사).
+- [x] FROM_SOURCE.md Windows 절차에 NASM, `PYTHONUTF8=1` 추가.
 
 ## Validation Plan
 
