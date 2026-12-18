@@ -232,4 +232,4 @@ Release export에는 해당 플랫폼의 Godot .NET export template과 release �
 실제 실행에서 발견한 Load 시 리더 Open 누락과 변수별 시간 길이 차이의 범위 초과도 수정했다.
 `temperature`의 미포함 시간은 NaN으로 유지한다.
 Windows/Linux와 Intel Mac, Release export는 이 환경에서 직접 실행하지 않았으며 별도 검증이 필요하다.
-자세한 결과는 [Plan 8 개발 로그](agents-logs/20261112-16:59-plan-8-native-build-platforms-1.md)에 있다.
+자세한 결과는 [Plan 8 개발 로그](agents-logs/20261112-1659-plan-8-native-build-platforms-1.md)에 있다.
