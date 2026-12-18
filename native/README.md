@@ -1,6 +1,6 @@
 # Native Zarr bridge
 
-빌드 및 실행 절차는 [프로젝트 README](../README.md)에 있다.
+빌드 및 실행 절차는 [FROM_SOURCE.md](../FROM_SOURCE.md)에 있다.
 CMake가 godot-cpp와 TensorStore 및 그 하위 의존성을 정적으로 링크한다.
 기존 SCons 진입점도 CMake/Ninja를 호출한다.
 

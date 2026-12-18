@@ -17,7 +17,7 @@ case "$(uname -s)" in
 esac
 
 for tool in git cmake ninja; do
-  command -v "$tool" >/dev/null 2>&1 || { echo "$tool이 없다. README의 플랫폼별 준비를 먼저 하라." >&2; exit 1; }
+  command -v "$tool" >/dev/null 2>&1 || { echo "$tool이 없다. FROM_SOURCE.md의 플랫폼별 준비를 먼저 하라." >&2; exit 1; }
 done
 
 # CPU 코어 수
